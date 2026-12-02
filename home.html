@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<title>도시 The City</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Gothic+A1:wght@300;500;700&family=Noto+Serif+KR:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<!-- 내용은 assets/data.js에서 읽어 assets/site.js가 채운다. 이 파일은 뼈대만 둔다 -->
+<div id="cursor" aria-hidden="true"><i></i><b></b></div>
+
+<header id="nav">
+  <a class="brand" href="#top">THE CITY</a>
+  <nav aria-label="구역">
+    <a href="#big4">BIG FOUR</a><a href="#timeline">TIMELINE</a><a href="#city">CITY</a><a href="#cast">CAST</a><a href="#power">POWER</a><a href="#start">START</a>
+  </nav>
+  <span id="progress"></span>
+</header>
+
+<main id="top">
+  <section id="big4" class="hero">
+    <div class="hero-intro">
+      <h1><span class="tall" data-scramble>THE CITY</span></h1>
+      <div><p class="line" id="oneline"></p><p id="lede"></p></div>
+    </div>
+    <div class="four" id="four"></div>
+  </section>
+
+  <div id="ticker" aria-label="현상금 명단"><div class="run"></div></div>
+
+  <section id="timeline" aria-label="연표">
+    <div class="pin">
+      <div class="tl-text" id="tl-text"></div>
+      <div class="dia" aria-hidden="true"><b></b><b></b><b></b><b></b><i class="wall h"></i><i class="wall v"></i><i class="tower"></i></div>
+      <div class="tl-rail" id="tl-rail" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section id="city">
+    <div class="head" data-rise>
+      <h2><span class="tall" data-scramble>SEVEN TERRITORIES</span></h2>
+      <p>쿼터 넷은 BIG FOUR가 하나씩 가졌다. 나머지 셋은 누구의 것도 아닌 OUTLAND다. 구역을 눌러 확인한다.</p>
+    </div>
+    <div class="city">
+      <div class="mapwrap" data-rise>
+        <div class="levels" role="group" aria-label="지도 층">
+          <button type="button" data-level="surface" aria-pressed="true">SURFACE</button>
+          <button type="button" data-level="under" aria-pressed="false">BELOW</button>
+        </div>
+        <div class="map" id="map" data-level="surface"></div>
+        <p class="mapnote">SCHEMATIC. 크로스월이 한가운데서 십자로 만난다.</p>
+      </div>
+      <div class="dossier" id="dossier" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="cast">
+    <div class="head" data-rise>
+      <h2><span class="tall" data-scramble>CAST 14</span></h2>
+      <p>등록 인물 14인. 소속으로 거르고, 카드를 누르면 FILE이 열린다. 카드 위에서는 이능·전투 컷으로 바뀐다.</p>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="소속" data-rise></div>
+    <div class="roster" id="roster"></div>
+  </section>
+
+  <section id="power">
+    <div class="head" data-rise>
+      <h2><span class="tall" data-scramble>CLASS &amp; BOUNTY</span></h2>
+      <p>계열은 힘의 종류, 등급은 힘의 크기, 현상금은 위험도다. 셋은 서로 다른 값이고, 자주 어긋난다.</p>
+    </div>
+    <div class="power">
+      <div class="series" data-rise>
+        <h3>SERIES <small>계열</small></h3>
+        <div id="series"></div>
+      </div>
+      <div class="scale" data-rise>
+        <h3>CLASS <small>등급</small></h3>
+        <div id="scale"></div>
+      </div>
+    </div>
+    <div class="boardwrap" data-rise>
+      <div class="boardhead">
+        <h3>BOUNTY BOARD <small>현상금</small></h3>
+        <div class="sort" role="group" aria-label="정렬">
+          <button type="button" data-sort="bounty" aria-pressed="true">BY BOUNTY</button>
+          <button type="button" data-sort="class" aria-pressed="false">BY CLASS</button>
+        </div>
+      </div>
+      <p class="boardnote" id="boardnote"></p>
+      <div class="board" id="board"></div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="head" data-rise>
+      <h2><span class="tall" data-scramble>ENTRY POINT</span></h2>
+      <p>시작 상황은 셋이다. 고르면 처음 닿는 인물과, 그들이 당신을 보는 눈이 바뀐다.</p>
+    </div>
+    <div class="modes" id="modes" role="group" aria-label="시작 상황" data-rise></div>
+    <div class="brief" id="brief" aria-live="polite"></div>
+    <ul class="rules" id="rules" data-rise></ul>
+    <p class="play" data-rise><a id="play" class="cta">PLAY ON CRACK</a></p>
+  </section>
+</main>
+
+<footer>
+  <span>THE CITY · 도시</span>
+  <a href="index.html">REPLAY INTRO</a>
+</footer>
+
+<dialog id="file" aria-label="인물 파일">
+  <div class="filebar">
+    <button type="button" id="prev">PREV</button>
+    <span id="fileno"></span>
+    <button type="button" id="next">NEXT</button>
+    <button type="button" id="close">CLOSE</button>
+  </div>
+  <div id="filebody"></div>
+</dialog>
+
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

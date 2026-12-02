@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060a">
+<title>도시 The City</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Gothic+A1:wght@300;500&family=Noto+Serif+KR:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#04060a; --light:#d6f0ff; --light-dim:#8fb4c9; --ivory:#e9e4d8;
+  --out:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--ground)}
+body{color:var(--light);font-family:"Gothic A1",system-ui,sans-serif;font-weight:300;-webkit-font-smoothing:antialiased}
+::selection{background:var(--light);color:var(--ground)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0a1322 0%,var(--ground) 62%)}
+#feed{position:absolute;inset:0}
+#feed canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#noise{image-rendering:pixelated;mix-blend-mode:screen;opacity:0}
+/* 송신 화면의 주사선 */
+#feed::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;
+  background:repeating-linear-gradient(to bottom,transparent 0 2px,#000 2px 3px)}
+
+/* 대기: 화면 전체가 접속 단추 */
+#connect{position:absolute;inset:0;-webkit-tap-highlight-color:transparent}
+#connect:focus-visible{outline:none}
+#connect span{position:absolute;left:0;right:0;text-align:center}
+.mark{top:71%;font-weight:500;font-size:.8rem;letter-spacing:.9em;padding-left:.9em}
+.hint{top:calc(71% + 2.4rem);font-weight:500;font-size:.95rem;letter-spacing:.12em;color:var(--light-dim);animation:breathe 2.8s ease-in-out infinite}
+#connect:focus-visible .hint{color:var(--light);text-decoration:underline;text-underline-offset:.5em}
+@keyframes breathe{50%{opacity:.45}}
+
+/* 인공지능의 대사 */
+#lines{position:absolute;left:50%;top:57%;width:min(88vw,36rem);translate:-50% 0;text-align:center;
+  font-size:clamp(1.05rem,1.1vw + .85rem,1.45rem);line-height:1.75;word-break:keep-all;
+  text-shadow:0 0 .9em rgba(125,212,255,.4)}
+#lines p{min-height:1.75em}
+#lines p,#defeat,#title p{text-wrap:balance}
+[data-stage="hack"] #lines{color:#ff5a66;text-shadow:.07em 0 rgba(0,255,230,.55),-.07em 0 rgba(255,0,60,.7)}
+
+/* 빅 포의 표식: 첫등장 카드의 후면 글자가 화면을 차지한다 */
+#stamps span{position:absolute;left:4vw;top:var(--top);opacity:0;white-space:nowrap;
+  font-family:"Bodoni Moda",serif;font-weight:500;line-height:.8;
+  font-size:min(calc(118vw / var(--n)),19vh,13rem);
+  transform:scaleY(1.5);transform-origin:0 0;color:var(--c);mix-blend-mode:screen;
+  text-shadow:.03em .02em 0 rgba(233,228,216,.35)}
+#stamps span:nth-child(even){left:auto;right:4vw;transform-origin:100% 0}
+#stamps span.on{opacity:.92;animation:stamp .38s steps(1,end)}
+@keyframes stamp{
+  0%{clip-path:inset(0 0 70% 0);translate:-8% 0}
+  25%{clip-path:inset(40% 0 20% 0);translate:6% 0}
+  50%{clip-path:inset(10% 0 55% 0);translate:-3% 0}
+  75%{clip-path:inset(60% 0 0 0);translate:4% 0}
+  100%{clip-path:inset(0);translate:0 0}
+}
+#tears i{position:absolute;left:-10%;width:120%;opacity:0;mix-blend-mode:difference}
+#flash{position:absolute;inset:0;background:#8a0014;opacity:0;pointer-events:none;mix-blend-mode:screen}
+
+/* 화면이 꺼진다 */
+#feed.off{animation:crt .46s cubic-bezier(.7,0,.84,0) forwards}
+@keyframes crt{
+  55%{transform:scale(1,.004);filter:brightness(3)}
+  100%{transform:scale(0,.004);filter:brightness(6)}
+}
+
+#defeat{position:absolute;inset:0;display:grid;place-items:center;padding:0 6vw;text-align:center;pointer-events:none;
+  font-family:"Noto Serif KR",serif;font-weight:600;font-size:clamp(1.5rem,3.4vw + .7rem,3.4rem);letter-spacing:.08em;
+  word-break:keep-all;color:var(--ivory);opacity:0;filter:blur(8px);
+  transition:opacity 1.4s var(--out),filter 1.6s var(--out)}
+#defeat.show{opacity:1;filter:none}
+#defeat.leave{opacity:0;transition-duration:.9s}
+
+/* 입장 뒤 임시 표제: 첫 화면이 생기면 설정의 입장후주소로 대체한다 */
+#title{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2.2rem;padding:0 6vw;text-align:center;
+  color:var(--ivory);opacity:0;transition:opacity 1.6s var(--out)}
+#title.show{opacity:1}
+#title h1{font-family:"Bodoni Moda",serif;font-weight:500;font-size:clamp(3rem,13vw,6rem);line-height:.8;
+  transform:scaleY(1.5);transform-origin:50% 100%;margin-top:.5em;white-space:nowrap}
+#title p{font-family:"Noto Serif KR",serif;font-weight:600;font-size:clamp(1rem,.6vw + .9rem,1.25rem);line-height:1.8;word-break:keep-all;color:rgba(233,228,216,.82)}
+#replay{font-weight:500;font-size:.9rem;letter-spacing:.1em;padding:.85em 1.8em;border:1px solid rgba(233,228,216,.4);
+  transition:background .25s var(--out),color .25s var(--out)}
+#replay:hover{background:var(--ivory);color:var(--ground)}
+
+#skip{position:absolute;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));
+  min-height:44px;padding:.6em 1em;font-weight:500;font-size:.85rem;letter-spacing:.1em;color:var(--light-dim)}
+#skip:hover{color:var(--light)}
+#replay:focus-visible,#skip:focus-visible{outline:1px solid var(--light);outline-offset:4px}
+
+@media (prefers-reduced-motion:reduce){
+  .hint,#stamps span.on{animation:none}
+  #feed{transition:opacity .6s}
+  #feed.off{animation:none;opacity:0}
+  #defeat{filter:none}
+}
+</style>
+</head>
+<body>
+<main id="stage" data-stage="idle">
+  <div id="feed">
+    <canvas id="sigil" aria-hidden="true"></canvas>
+    <div id="lines" aria-hidden="true"></div>
+    <div id="stamps" aria-hidden="true"></div>
+    <canvas id="noise" width="384" height="216" aria-hidden="true"></canvas>
+    <div id="tears" aria-hidden="true"></div>
+    <div id="flash" aria-hidden="true"></div>
+  </div>
+  <button id="connect" type="button" autofocus><span class="mark"></span><span class="hint"></span></button>
+  <p id="defeat" aria-hidden="true"></p>
+  <section id="title" hidden>
+    <h1></h1>
+    <p></p>
+    <button id="replay" type="button">입장 연출 다시 보기</button>
+  </section>
+  <button id="skip" type="button" hidden>건너뛰기</button>
+  <p id="say" class="sr" aria-live="polite"></p>
+</main>
+
+<script>
+/* ── 설정: 문구·색·시간은 여기서 고친다 ── */
+const 설정 = {
+  인공지능이름: "AEGIS",
+  접속안내: "화면을 눌러 접속",
+  대사: [
+    "당신이 최후의 히어로군요.",
+    "히어로 연합 이지스는 위기에 처했습니다.",
+  ],
+  끊기는대사: "부디 이 도시를 되찾아 주십시오. 지금 당신의",   // 말을 끝내기 전에 침입당한다
+  경고대사: "경고. 외부 침입이 감지되었습니다. 도망치십",      // 침입 중에 깨지며 나온다
+  침입표식: [                                                   // 빅 포. 색은 각 쿼터의 신호색
+    { 이름: "TYRANT",      색: "#ff3344" },
+    { 이름: "MOTHER",      색: "#5dff9a" },
+    { 이름: "MAMMON",      색: "#ffc94a" },
+    { 이름: "PANDEMONIUM", 색: "#ff5fc4" },
+  ],
+  패배문구: "히어로는 패배했습니다.",
+  표제: "THE CITY",
+  표제문장: "히어로는 전부 죽었다. 도시는 이제 악당들의 것이다.",
+  입장후주소: "home.html", // 입장 뒤에 넘어갈 쪽. 비우면 임시 표제가 뜬다
+  글자속도: 55,            // 한 글자에 걸리는 시간(ms)
+  침입시간: 3400,          // 침입이 시작돼 화면이 꺼질 때까지(ms)
+  패배유지: 2400,          // 패배 문구가 다 뜬 뒤 머무는 시간(ms)
+};
+console.assert(설정.대사.length && 설정.침입표식.length && 설정.패배문구, "설정에 대사·침입표식·패배문구가 있어야 한다");
+
+const $ = s => document.querySelector(s);
+const stage = $("#stage"), feed = $("#feed"), cv = $("#sigil"), cx = cv.getContext("2d");
+const linesEl = $("#lines"), stampsEl = $("#stamps"), tearsEl = $("#tears"), flash = $("#flash");
+const nz = $("#noise"), nx = nz.getContext("2d"), nimg = nx.createImageData(nz.width, nz.height), npx = new Uint32Array(nimg.data.buffer);
+const connect = $("#connect"), defeat = $("#defeat"), title = $("#title"), skip = $("#skip"), say = $("#say");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rnd = Math.random;
+
+$(".mark").textContent = 설정.인공지능이름;
+$(".hint").textContent = 설정.접속안내;
+defeat.textContent = 설정.패배문구;
+$("#title h1").textContent = 설정.표제;
+$("#title p").textContent = 설정.표제문장;
+const stamps = 설정.침입표식.map((v, i, all) => {
+  const el = stampsEl.appendChild(document.createElement("span"));
+  el.textContent = v.이름;
+  el.style.cssText = `--n:${v.이름.length};--c:${v.색};--top:${6 + i * 88 / all.length}%`;
+  return el;
+});
+const tears = Array.from({ length: 6 }, () => tearsEl.appendChild(document.createElement("i")));
+const villain = 설정.침입표식.map(v => [1, 3, 5].map(i => parseInt(v.색.slice(i, i + 2), 16)));
+
+/* ── 상태 ── */
+const fresh = () => ({ stage: "idle", lift: 0, liftTo: 0, voice: 0, blip: 0, surge: 0, corrupt: 0, hackAt: 0 });
+let S = fresh(), lines = [], run = 0, W = 0, H = 0, DPR = 1;
+const CANCEL = Symbol("취소");
+const wait = (ms, id) => new Promise((ok, no) => setTimeout(() => id === run ? ok() : no(CANCEL), ms));
+
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener("resize", resize); resize();
+
+/* ── 심볼 ── */
+const HERO = [214, 240, 255], RED = [255, 51, 68];
+const BLOB = [[125, 212, 255], [200, 236, 255], [255, 232, 184], [120, 150, 255], [150, 255, 236]];
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const ring = (x, y, rx, ry, rot, a0, a1) => { cx.beginPath(); cx.ellipse(x, y, rx, Math.max(ry, .5), rot, a0, a1); cx.stroke(); };
+const TAU = Math.PI * 2;
+
+// 빛무리: 겹쳐 떠도는 빛 덩어리가 서로 더해지며 일렁인다
+function halo(x, y, R, t, c) {
+  cx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 5; i++) {
+    const a = t * (.13 + i * .05) + i * 1.9, rr = R * (.3 + .22 * Math.sin(t * .4 + i * 1.3));
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a * 1.3) * rr * .8;
+    const rad = R * (1.7 + .55 * Math.sin(t * .6 + i * 2.1)) * (1 + .25 * S.voice + .3 * S.surge);
+    const col = mix(BLOB[i], villain[i % villain.length], c), al = (.13 + .05 * Math.sin(t * .9 + i)) * (1 + S.surge);
+    const g = cx.createRadialGradient(px, py, 0, px, py, rad);
+    g.addColorStop(0, rgba(col, al)); g.addColorStop(.45, rgba(col, al * .35)); g.addColorStop(1, rgba(col, 0));
+    cx.fillStyle = g; cx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+}
+
+// J: 고리별 흔들림(-0.5~0.5), K: 고리별 누락. 유령상(ghost)은 색수차용이라 눈동자를 그리지 않는다
+function sigil(x, y, R, t, col, a, J, K, ghost) {
+  const c = k => rgba(col, a * k);
+  cx.shadowBlur = 0;
+  if (!K[0]) {                                   // 눈금 고리
+    const r = R * (1 + J[0] * .25), rot = t * .08 + J[0] * 3;
+    cx.strokeStyle = c(.55);
+    for (let i = 0; i < 72; i++) {
+      const g = rot + i * TAU / 72, long = i % 6 === 0, r0 = r * (long ? .94 : .97);
+      cx.lineWidth = long ? 1.4 : 1;
+      cx.beginPath(); cx.moveTo(x + Math.cos(g) * r0, y + Math.sin(g) * r0); cx.lineTo(x + Math.cos(g) * r, y + Math.sin(g) * r); cx.stroke();
+    }
+  }
+  if (!K[1]) {                                   // 네 조각 고리
+    const r = R * .88 * (1 + J[1] * .3), rot = -t * .15 + J[1] * 4;
+    cx.lineWidth = 1.2; cx.strokeStyle = c(.8);
+    for (let i = 0; i < 4; i++) ring(x, y, r, r, 0, rot + i * TAU / 4 + .12, rot + (i + 1) * TAU / 4 - .12);
+  }
+  if (!K[2]) {                                   // 바깥 호
+    const r = R * 1.1 * (1 + J[2] * .2), p = t * .25 + J[2] * 5, q = -t * .18 + 2.4;
+    cx.lineWidth = R * .035; cx.strokeStyle = c(.5);
+    ring(x, y, r, r, 0, p, p + .9); ring(x, y, r, r, 0, q, q + .45); ring(x, y, r, r, 0, p + 3.6, p + 3.85);
+  }
+  cx.shadowColor = c(.9); cx.shadowBlur = R * .1;
+  for (let i = 0; i < 3; i++) {                  // 축이 다른 세 고리: 자이로처럼 돈다
+    if (K[3 + i]) continue;
+    const ph = t * (.55 + i * .07) + i * TAU / 3 + J[3 + i] * 6, r = R * .72 * (1 + J[3 + i] * .35);
+    cx.lineWidth = 1.6; cx.strokeStyle = c(.35 + .5 * Math.abs(Math.sin(ph)));
+    ring(x, y, r, r * Math.abs(Math.cos(ph)), i * TAU / 6 + t * .1, 0, TAU);
+  }
+  cx.shadowBlur = 0;
+  if (!K[6]) for (let h = 0; h < 2; h++) {        // 맞도는 육각 두 겹
+    const r = R * (h ? .34 : .43) * (1 + J[6] * .4), rot = (h ? -1 : 1) * t * .3 + J[6] * 4;
+    cx.lineWidth = 1; cx.strokeStyle = c(h ? .4 : .7); cx.beginPath();
+    for (let i = 0; i < 6; i++) cx.lineTo(x + Math.cos(rot + i * TAU / 6) * r, y + Math.sin(rot + i * TAU / 6) * r);
+    cx.closePath(); cx.stroke();
+  }
+  if (!K[7]) for (let i = 0; i < 3; i++) {        // 궤도 점
+    const g = t * .9 + i * TAU / 3;
+    cx.fillStyle = c(.9); cx.beginPath(); cx.arc(x + Math.cos(g) * R * .57, y + Math.sin(g) * R * .57, 2, 0, TAU); cx.fill();
+  }
+  const rc = R * (.15 + .02 * Math.sin(t * 2.2) + .06 * S.voice);   // 핵: 말할 때 부푼다
+  const g = cx.createRadialGradient(x, y, 0, x, y, rc * 2.4);
+  g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.25, c(.9)); g.addColorStop(1, c(0));
+  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, rc * 2.4, 0, TAU); cx.fill();
+  if (!ghost) {                                  // 눈동자: 가끔 깜빡인다
+    cx.fillStyle = `rgba(4,6,10,${a * .92})`; cx.beginPath();
+    cx.ellipse(x, y, rc * .2, rc * .72 * (t % 5.3 < .12 ? .15 : 1), 0, 0, TAU); cx.fill();
+  }
+}
+
+/* ── 글자 ── */
+const 깨짐 = "▓▒░█▚▞▙▟#%&@$/\\<>=+*?!01";
+const junk = () => rnd() < .45 ? String.fromCharCode(0xAC00 + rnd() * 11172 | 0) : 깨짐[rnd() * 깨짐.length | 0];
+let paintAt = 0;
+function paintLines(now) {
+  if (now - paintAt < (calm ? 700 : 45)) return; paintAt = now;
+  const p = calm ? (S.corrupt > .5 ? .5 : 0) : Math.min(.95, S.corrupt ** 1.4 * .95 + S.blip * .1);
+  for (const L of lines) {
+    let s = "";
+    for (let i = 0; i < L.shown; i++) s += L.text[i] === " " ? " " : rnd() < p ? junk() : L.text[i];
+    if (L.shown < L.text.length && !calm) s += junk();   // 찍히는 자리의 글자는 아직 깨져 있다
+    if (L.el.textContent !== s) L.el.textContent = s;
+  }
+}
+async function type(text, id, speed = 설정.글자속도) {
+  const L = { el: linesEl.appendChild(document.createElement("p")), text, shown: calm ? text.length : 0 };
+  lines.push(L); say.textContent = text;
+  if (calm) return wait(900, id);
+  for (let i = 1; i <= text.length; i++) {
+    L.shown = i; S.voice = 1;
+    const ch = text[i - 1];
+    await wait(ch === " " ? speed * .4 : speed + (".,".includes(ch) ? 260 : 0), id);
+  }
+}
+
+/* ── 매 프레임 ── */
+let last = 0, tearAt = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const t = now / 1000 * (calm ? .3 : 1);
+  S.lift += (S.liftTo - S.lift) * (1 - Math.exp(-dt * 3.2));
+  S.voice *= Math.exp(-dt * 5); S.blip *= Math.exp(-dt * 9); S.surge *= Math.exp(-dt * 2);
+  if (S.stage === "hack") S.corrupt = Math.min(1, (now - S.hackAt) / 설정.침입시간);
+  const c = S.corrupt, wild = !calm && S.stage === "hack";
+
+  cx.globalCompositeOperation = "source-over"; cx.shadowBlur = 0; cx.clearRect(0, 0, W, H);
+  if (S.stage !== "gone") {
+    const x = W / 2, y = H * (.46 - .12 * S.lift), R = Math.min(W * .3, H * .2) * (1 - .12 * S.lift);
+    const tt = t + (wild ? c * c * Math.sin(t * 31) * .5 : 0);
+    const J = Array.from({ length: 8 }, () => wild && rnd() < c * .6 ? (rnd() - .5) * c : 0);
+    const K = J.map(() => wild && rnd() < c * .3);
+    const col = wild ? (rnd() < c * 1.4 ? RED : HERO) : mix(HERO, RED, c);
+    halo(x, y, R, t, c);
+    if (wild) {                                  // 색수차
+      const d = c * R * .12 * (.4 + rnd());
+      sigil(x - d, y, R, tt, [255, 40, 60], .7, J, K, true);
+      sigil(x + d, y, R, tt, [40, 255, 230], .5, J, K, true);
+    }
+    cx.globalCompositeOperation = "source-over";
+    sigil(x, y, R, tt, col, wild && rnd() < c * .25 ? .35 : 1, J, K);
+    cx.shadowBlur = 0;
+    const cuts = calm ? 0 : wild ? c * 9 | 0 : S.blip > .5 ? 1 : 0;   // 화면 조각이 옆으로 밀린다
+    for (let i = 0; i < cuts; i++) {
+      const sy = rnd() * H, sh = 4 + rnd() * H * .07, dx = (rnd() - .5) * W * (wild ? .3 * c : .04);
+      cx.drawImage(cv, 0, sy * DPR, cv.width, sh * DPR, dx, sy, W, sh);
+    }
+  }
+  paintLines(now);
+
+  const fuzz = calm ? 0 : Math.min(.45, S.blip * .22 + (wild ? .08 + c * .4 : 0));   // 잡음
+  nz.style.opacity = fuzz;
+  if (fuzz > .01) { for (let i = 0; i < npx.length; i++) { const v = rnd() * 255 | 0; npx[i] = 0xff000000 | v << 16 | v << 8 | v; } nx.putImageData(nimg, 0, 0); }
+
+  linesEl.style.opacity = 1 - S.blip * .35;
+  linesEl.style.transform = calm ? "" : `translateX(${(rnd() - .5) * (S.blip * 10 + (wild ? c * 26 : 0))}px)`;
+  if (wild) {
+    feed.style.transform = `translate(${(rnd() - .5) * c * 16}px,${(rnd() - .5) * c * 10}px) skewX(${(rnd() - .5) * c * 2.4}deg)`;
+    if (now - tearAt > 70) {
+      tearAt = now;
+      tears.forEach((el, i) => {
+        const on = i < c * tears.length && rnd() < .7;
+        el.style.cssText = on ? `top:${rnd() * 100}%;height:${1 + rnd() * 8}vh;translate:${(rnd() - .5) * 12}% 0;opacity:.9;background:${설정.침입표식[rnd() * 설정.침입표식.length | 0].색}` : "";
+      });
+      stamps.forEach(el => { if (el.classList.contains("on")) { el.style.translate = `${(rnd() - .5) * c * 24}px 0`; el.style.opacity = rnd() < .25 ? .35 : ""; } });
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ── 순서 ── */
+async function blips(id) {            // 송신 중의 지직거림
+  try { while (S.stage === "transmit") { await wait(450 + rnd() * 1100, id); if (S.stage === "transmit") S.blip = 1; } } catch (e) { if (e !== CANCEL) throw e; }
+}
+async function play() {
+  const id = ++run;
+  try {
+    S.stage = stage.dataset.stage = "transmit"; S.liftTo = 1; S.surge = 1;
+    connect.hidden = true; skip.hidden = false;
+    blips(id);
+    await wait(900, id);
+    for (const text of 설정.대사) { await type(text, id); await wait(520, id); }
+    await type(설정.끊기는대사, id);
+
+    S.stage = stage.dataset.stage = "hack"; S.hackAt = performance.now();
+    if (!calm) flash.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 420, easing: "ease-out" });
+    type(설정.경고대사, id, 24).catch(e => { if (e !== CANCEL) throw e; });
+    await wait(500, id);
+    const beat = (설정.침입시간 - 500) / (stamps.length + 1.2);
+    for (const el of stamps) { el.classList.add("on"); await wait(beat, id); }
+    await wait(beat * 1.2, id);
+
+    S.stage = "off"; feed.style.transform = ""; feed.classList.add("off");
+    await wait(520, id);
+    S.stage = "gone";
+    await wait(900, id);
+    say.textContent = 설정.패배문구; defeat.classList.add("show");
+    await wait(1400 + 설정.패배유지, id);
+    defeat.classList.add("leave");
+    await wait(950, id);
+    enter();
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+function enter() {
+  run++; skip.hidden = true;
+  if (설정.입장후주소) { location.href = 설정.입장후주소; return; }
+  S.stage = "gone"; feed.style.transform = ""; feed.classList.add("off");
+  defeat.className = ""; connect.hidden = true; title.hidden = false;
+  requestAnimationFrame(() => title.classList.add("show"));
+  $("#replay").focus({ preventScroll: true });
+}
+function reset() {
+  run++; S = fresh(); lines = []; linesEl.textContent = ""; say.textContent = "";
+  feed.classList.remove("off"); feed.style.transform = "";
+  stamps.forEach(el => { el.classList.remove("on"); el.style.translate = el.style.opacity = ""; });
+  tears.forEach(el => el.style.cssText = "");
+  defeat.className = ""; title.classList.remove("show"); title.hidden = true;
+  stage.dataset.stage = "idle"; connect.hidden = false; skip.hidden = true; connect.focus();
+}
+connect.addEventListener("click", play);
+skip.addEventListener("click", enter);
+$("#replay").addEventListener("click", reset);
+</script>
+</body>
+</html>
