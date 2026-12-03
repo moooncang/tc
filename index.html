@@ -101,7 +101,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #defeat{filter:none}
 }
 </style>
-<link rel="stylesheet" href="assets/finish.css?v=20261204f">
+<link rel="stylesheet" href="assets/finish.css?v=20261204h">
 </head>
 <body>
 <main id="stage" data-stage="idle">
@@ -124,7 +124,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 
-<script src="assets/aegis-particles.js?v=20261204f"></script>
+<script src="assets/aegis-particles.js?v=20261204h"></script>
 <script>
 /* ── 설정: 문구·색·시간은 여기서 고친다 ── */
 const 설정 = {
@@ -230,7 +230,7 @@ function frame(now) {
     const x = W / 2, y = H * (.46 - .12 * S.lift), R = Math.min(W * .3, H * .2) * (1 - .12 * S.lift);
     particleSigil?.draw(cx, {x,y,R,t,voice:S.voice,surge:S.surge,corrupt:c,hacking:S.stage === "hack",calm,dpr:DPR});
     cx.shadowBlur = 0;
-    const cuts = calm ? 0 : wild ? c * 9 | 0 : S.blip > .5 ? 1 : 0;   // 화면 조각이 옆으로 밀린다
+    const cuts = wild ? c * 9 | 0 : 0;   // 화면 조각이 옆으로 밀린다
     for (let i = 0; i < cuts; i++) {
       const sy = rnd() * H, sh = 4 + rnd() * H * .07, dx = (rnd() - .5) * W * (wild ? .3 * c : .04);
       cx.drawImage(cv, 0, sy * DPR, cv.width, sh * DPR, dx, sy, W, sh);
@@ -238,12 +238,12 @@ function frame(now) {
   }
   paintLines(now);
 
-  const fuzz = calm ? 0 : Math.min(.45, S.blip * (wild ? .22 : .075) + (wild ? .08 + c * .4 : 0));   // 잡음
+  const fuzz = wild ? Math.min(.16, c * .16) : 0;   // 잡음
   nz.style.opacity = fuzz;
   if (fuzz > .01) { for (let i = 0; i < npx.length; i++) { const v = rnd() * 255 | 0; npx[i] = 0xff000000 | v << 16 | v << 8 | v; } nx.putImageData(nimg, 0, 0); }
 
-  linesEl.style.opacity = 1 - S.blip * .35;
-  linesEl.style.transform = calm ? "" : `translateX(${(rnd() - .5) * (S.blip * 10 + (wild ? c * 26 : 0))}px)`;
+  linesEl.style.opacity = wild ? 1 - S.blip * .22 : 1;
+  linesEl.style.transform = !wild ? "" : `translateX(${(rnd() - .5) * (S.blip * 10 + (wild ? c * 26 : 0))}px)`;
   if (wild) {
     feed.style.transform = `translate(${(rnd() - .5) * c * 16}px,${(rnd() - .5) * c * 10}px) skewX(${(rnd() - .5) * c * 2.4}deg)`;
     if (now - tearAt > 70) {
