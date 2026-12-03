@@ -110,7 +110,9 @@ function timeline() {
   const notes=document.createElement("div");notes.className="holo-notes";$(".dia",sec).append(notes);
   function showNotes(i){
     const [a,b]=noteTargets[i];
-    notes.innerHTML=`<svg class="holo-leaders" viewBox="0 0 100 100" aria-hidden="true"><path d="M 20 13 H 31 L ${a[0]} ${a[1]}"/><path d="M 79 82 H 71 L ${b[0]} ${b[1]}"/><circle cx="${a[0]}" cy="${a[1]}" r=".65"/><circle cx="${b[0]}" cy="${b[1]}" r=".65"/></svg>${hologramNotes[i].map((n,j)=>`<div class="holo-note note-${j}" style="--delay:${j*.24}s"><small>${n[0]}</small><b>${n[1]}</b><span>${n[2]}</span></div>`).join("")}`;
+    const target=([x,y])=>`<g class="holo-target"><circle cx="${x}" cy="${y}" r="1.15"/><circle class="holo-pin" cx="${x}" cy="${y}" r=".25"/><path d="M ${x-2.1} ${y} h .6 M ${x+1.5} ${y} h .6"/></g>`;
+    const letters=text=>[...text].map((ch,k)=>`<i style="--letter:${k}">${ch===" "?"&nbsp;":ch}</i>`).join("");
+    notes.innerHTML=`<svg class="holo-leaders" viewBox="0 0 100 100" aria-hidden="true"><path class="holo-route" d="M 20 13 H 31 L ${a[0]} ${a[1]}"/><path class="holo-route route-secondary" d="M 79 82 H 71 L ${b[0]} ${b[1]}"/>${target(a)}${target(b)}</svg>${hologramNotes[i].map((n,j)=>`<div class="holo-note note-${j}" style="--delay:${j*.23}s"><small class="holo-eyebrow">${n[0]}</small><b>${letters(n[1])}</b><span>${n[2]}</span><em class="holo-rule" aria-hidden="true"></em></div>`).join("")}`;
   }
 
   let cur = -1;

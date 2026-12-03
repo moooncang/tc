@@ -7,20 +7,22 @@
   let seed = 261103;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const vertices=[],surfaces=[],contours=[];
-  const density=14000;
-  function solidVertex(list,p,region,shade,kind,seed){list.push(...p,region,shade,seed,kind,1);}
-  function point(x,y,z,region,shade,kind=0){vertices.push(x,y,z,region,shade,random(),kind,1);}
+  const density=12500;
+  const stride=11;
+  function solidVertex(list,p,region,shade,kind,seed,normal=[0,1,0],emission=0){list.push(...p,region,shade,seed,kind,emission,...normal);}
+  function point(x,y,z,region,shade,kind=0,normal=[0,1,0],emission=0){vertices.push(x,y,z,region,shade,random(),kind,emission,...normal);}
   function edge(a,b,region,shade=.7,kind=0,seed=.5){solidVertex(contours,a,region,shade,kind,seed);solidVertex(contours,b,region,shade,kind,seed);}
-  function triangle(a,b,c,region,shade,kind=0,seed=.5){
-    for(const p of [a,b,c])solidVertex(surfaces,p,region,shade,kind,seed);
+  function triangle(a,b,c,region,shade,kind=0,seed=.5,emission=0){
     const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
-    const area=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])/2;
+    const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...cross);
+    const normal=length>1e-8?cross.map(n=>n/length):[0,1,0],area=length/2;
+    for(const p of [a,b,c])solidVertex(surfaces,p,region,shade,kind,seed,normal,emission);
     for(let i=0;i<Math.ceil(area*density);i++){
       const r=Math.sqrt(random()),t=random(),p=a.map((n,j)=>n*(1-r)+b[j]*r*(1-t)+c[j]*r*t);
-      point(...p,region,shade*(.65+random()*.35),kind);
+      point(...p,region,shade*(.65+random()*.35),kind,normal,emission);
     }
   }
-  function panel(corners,region,shade,kind=0,seed=.5){triangle(corners[0],corners[1],corners[2],region,shade,kind,seed);triangle(corners[0],corners[2],corners[3],region,shade,kind,seed);}
+  function panel(corners,region,shade,kind=0,seed=.5,emission=0){triangle(corners[0],corners[1],corners[2],region,shade,kind,seed,emission);triangle(corners[0],corners[2],corners[3],region,shade,kind,seed,emission);}
   function block(x,z,w,d,height,region,kind=0,base=0,weight=1){
     const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,y=base+height;
     const a=[x0,y,z0],b=[x1,y,z0],c=[x1,y,z1],e=[x0,y,z1],f=[x0,base,z1],g=[x1,base,z1],h=[x1,base,z0],j=[x0,base,z0];
@@ -33,7 +35,7 @@
       for(let yy=base+.028;yy<y-.012;yy+=.033){
         edge([x0,yy,z1+.001],[x1,yy,z1+.001],region,.38*weight,kind,seed);
         for(let xx=x0+.014;xx<x1-.01;xx+=.028)if(random()>.24)
-          panel([[xx,yy,z1+.002],[xx+.012,yy,z1+.002],[xx+.012,yy+.010,z1+.002],[xx,yy+.010,z1+.002]],region,.95*weight,kind,.98);
+          panel([[xx,yy,z1+.002],[xx+.012,yy,z1+.002],[xx+.012,yy+.010,z1+.002],[xx,yy+.010,z1+.002]],region,.95*weight,kind,.98,1);
       }
       for(let zz=z0+.022;zz<z1;zz+=.035)edge([x0-.001,base,zz],[x0-.001,y,zz],region,.32*weight,kind,seed);
     }
@@ -75,14 +77,26 @@
     const ring=(p,t)=>p.map((x,i)=>x+r*(Math.cos(t)*u[i]+Math.sin(t)*w[i]));
     for(let i=0;i<8;i++){const t=i*Math.PI/4,tt=(i+1)*Math.PI/4;panel([ring(a,t),ring(b,t),ring(b,tt),ring(a,tt)],region,.45);if(i%2===0)edge(ring(a,t),ring(b,t),region,.75);}
   }
+  function beveled(x,z,w,d,h,q,kind=0,base=0){
+    const c=Math.min(w,d)*.14;
+    const ring=y=>[[-w/2+c,-d/2],[w/2-c,-d/2],[w/2,-d/2+c],[w/2,d/2-c],[w/2-c,d/2],[-w/2+c,d/2],[-w/2,d/2-c],[-w/2,-d/2+c]].map(([xx,zz])=>[x+xx,y,z+zz]);
+    const low=ring(base),top=ring(base+h);
+    for(let i=0;i<8;i++){const j=(i+1)%8;panel([low[i],low[j],top[j],top[i]],q,.4+i%2*.2,kind,.4);triangle([x,base+h,z],top[i],top[j],q,.85,kind,.4);edge(top[i],top[j],q,.85,kind);edge(low[i],top[i],q,i%2?.50:.82,kind);}
+  }
   // Low street plates and dense perimeter fabric make the landmarks part of a city.
   for(let q=0;q<4;q++){
     const sx=q%2?1:-1,sz=q>1?1:-1;
-    panel([[sx*.14,-.035,sz*.14],[sx*1.02,-.035,sz*.14],[sx*1.02,-.035,sz*.98],[sx*.14,-.035,sz*.98]],q,.08);
-    for(let lane=0;lane<4;lane++){
-      const v=.18+lane*.25;
-      edge([sx*v,-.022,sz*.16],[sx*v,-.022,sz*.96],q,.20);
-      edge([sx*.16,-.022,sz*v],[sx*1.0,-.022,sz*v],q,.20);
+    const plate=[[.14,.14],[.94,.14],[1.02,.22],[1.02,.88],[.92,.98],[.22,.98],[.14,.90]].map(([x,z])=>[sx*x,-.035,sz*z]);
+    for(let i=0;i<plate.length;i++){
+      const a=plate[i],b=plate[(i+1)%plate.length];
+      triangle([sx*.57,-.035,sz*.55],a,b,q,.10);
+      panel([a,b,[b[0],-.065,b[2]],[a[0],-.065,a[2]]],q,.22);
+      edge(a,b,q,.32);
+    }
+    for(const v of [.20,.82]){
+      edge([sx*v,-.022,sz*.16],[sx*v,-.022,sz*.96],q,.24);
+      edge([sx*.16,-.022,sz*v],[sx*1.0,-.022,sz*v],q,.24);
+      for(let d=.24;d<.95;d+=.055)edge([sx*d,-.02,sz*v],[sx*(d+.018),-.02,sz*v],q,.72);
     }
     for(let i=0;i<13;i++){
       const x=sx*(.19+(i%7)*.125),z=sz*(i<7?.91:.18);
@@ -101,7 +115,7 @@
   }
   // CITADEL — broad fortress, bastions, a central keep and a ceremonial avenue.
   block(-.49,-.49,.48,.32,.055,0);
-  block(-.49,-.50,.29,.19,.28,0,0,.055);
+  beveled(-.49,-.50,.29,.19,.28,0,0,.055);
   spire(-.49,-.50,.12,.10,0,0,.335,.58,4);
   for(const x of [-.70,-.28])for(const z of [-.61,-.36])block(x,z,.085,.085,.20,0,0,.055);
   block(-.49,-.25,.08,.07,.07,0);block(-.49,-.25,.026,.028,.10,0,0,.07);
@@ -117,7 +131,7 @@
     cylinder(x,-.68,.026,h,1,0,.10,12);
     for(let i=0;i<420;i++){const rise=random()*.20;point(x+Math.sin(rise*8)*.04+(random()-.5)*rise*.38,h+.10+rise,-.68+(random()-.5)*rise*.3,1,.25,3);}
   }
-  for(const x of [.31,.49,.68])cylinder(x,-.35,.074,.12,1);
+  for(const x of [.31,.49,.68]){cylinder(x,-.35,.074,.12,1);spire(x,-.35,.074,.028,1,0,.12,.32,20);cylinder(x,-.35,.014,.014,1,0,.148,12);}
   block(.52,-.20,.42,.055,.025,1);
   for(const x of [.31,.49,.68]){pipe([x,.075,-.35],[x,.075,-.56],.012,1);pipe([x,.075,-.56],[x,.17,-.56],.012,1);}
   pipe([.25,.17,-.56],[.73,.17,-.56],.011,1);
@@ -126,9 +140,16 @@
   // CARNIVAL — a big top and a Ferris wheel are readable before individual buildings.
   cylinder(-.39,.58,.19,.045,2);
   const tip=[-.39,.265,.58];
-  for(let i=0;i<20;i++){
-    const a=i*Math.PI/10,b=(i+1)*Math.PI/10,p=[-.39+Math.cos(a)*.205,.045,.58+Math.sin(a)*.205],q=[-.39+Math.cos(b)*.205,.045,.58+Math.sin(b)*.205];
-    triangle(p,q,tip,2,i%2?.42:.94);edge(p,q,2,.75);if(i%4===0)edge(p,tip,2,.8);
+  const canopy=[[.205,.045],[.163,.078],[.106,.139],[.045,.223],[.006,.265]];
+  for(let i=0;i<32;i++){
+    const a=i*Math.PI/16,b=(i+1)*Math.PI/16;
+    const at=(t,ring)=>[-.39+Math.cos(t)*ring[0],ring[1],.58+Math.sin(t)*ring[0]];
+    for(let j=0;j<canopy.length-1;j++){
+      const p=at(a,canopy[j]),q=at(b,canopy[j]),r=at(b,canopy[j+1]),v=at(a,canopy[j+1]);
+      panel([p,q,r,v],2,i%2?.32:.77);
+      if(i%4===0)edge(p,v,2,.73);
+      if(j===0)edge(p,q,2,.85);
+    }
   }
   edge(tip,[-.39,.34,.58],2,1);
   const wheel=[-.70,.24,.32],radius=.195;
@@ -146,6 +167,10 @@
     pipe(p,q,.007,2);edge([p[0],0,p[2]],p,2,.45);
   }
   for(let i=0;i<5;i++){block(-.82+i*.10,.84,.07,.055,.045,2);roof(-.82+i*.10,.84,.07,.055,.045,.026,2);}
+  for(let i=0;i<40;i++){
+    const a=i*Math.PI/20,b=(i+1)*Math.PI/20,p=[wheel[0]+Math.cos(a)*radius,wheel[1]+Math.sin(a)*radius,.355],q=[wheel[0]+Math.cos(b)*radius,wheel[1]+Math.sin(b)*radius,.355];
+    edge(p,q,2,.85);if(i%5===0){edge(p,[p[0],p[1],.32],2,.65);edge([wheel[0],wheel[1],.355],p,2,.5);}
+  }
   // GOLDEN MILE — a casino podium and terraced hotel towers, with lit floor bands.
   block(.45,.57,.44,.22,.07,3);
   for(const [x,z,w,h]of [[.27,.38,.12,.29],[.47,.38,.14,.47],[.68,.46,.105,.33]]){
@@ -154,25 +179,32 @@
   }
   for(const [x,z,h]of [[.82,.64,.18],[.28,.78,.12],[.51,.82,.19],[.77,.77,.11]]){block(x,z,.095,.085,h,3);block(x,z,.075,.065,.023,3,0,h);}
   for(let i=0;i<5;i++)edge([.23+i*.09,.076,.69],[.23+i*.09,.076,.45],3,.65);
+  block(.37,.38,.19,.045,.025,3,0,.235);block(.57,.42,.18,.044,.025,3,0,.305);
   // LITTLE EAST — a separate low roofscape and a two-tier gate by the old docks.
   for(const [x,z]of [[.69,.84],[.88,.84],[.69,1.0],[.88,1.0]]){block(x,z,.14,.10,.055,6);roof(x,z,.14,.10,.055,.055,6);}
   block(.78,.92,.025,.035,.16,6);block(.94,.92,.025,.035,.16,6);
   roof(.86,.92,.22,.09,.16,.055,6);roof(.86,.92,.14,.07,.225,.045,6);
-  // AEGIS: a faceted central core, three structural blades and a split crown.
-  // The later timeline retains a tall, torn ruin instead of flattening it to a dot.
-  spire(0,0,.22,.055,4,1,0,.92,8);
-  spire(0,0,.17,.055,4,1,.055,.82,8);
-  spire(0,0,.105,.80,4,1,.11,.60,8);
-  spire(0,0,.064,.22,4,1,.91,.20,8);
-  for(let i=0;i<3;i++){
-    const a=i*Math.PI*2/3+.3,dx=Math.cos(a),dz=Math.sin(a),h=[.94,1.08,.80][i];
-    const side=[-dz*.023,0,dx*.023];
-    const inner=[dx*.06,.12,dz*.06],outer=[dx*.17,.12,dz*.17],tip=[dx*.035,h,dz*.035];
-    panel([inner,outer,tip,[tip[0]+side[0],tip[1]-.045,tip[2]+side[2]]],4,.78,1,.2+i*.23);
-    edge(outer,tip,4,1,1,.2+i*.23);
+  // AEGIS: three leaning structural blades around a recessed glass core.
+  beveled(0,0,.38,.34,.045,4,1);
+  beveled(0,0,.29,.26,.055,4,1,.045);
+  spire(0,0,.071,.73,4,1,.10,.68,8);
+  spire(0,0,.048,.10,4,1,.83,.38,8);
+  const bladeHeights=[1.15,1.24,1.05];
+  for(let k=0;k<3;k++){
+    const angle=k*Math.PI*2/3+.28,dx=Math.cos(angle),dz=Math.sin(angle),tx=-dz,tz=dx;
+    const sections=[[.10,.15,.045],[.38,.13,.040],[.77,.080,.029],[bladeHeights[k],.041,.003]];
+    const ring=([y,r,w])=>[[r-.025,-w],[r+.025,-w],[r+.025,w],[r-.025,w]].map(([rr,ww])=>[dx*rr+tx*ww,y,dz*rr+tz*ww]);
+    for(let j=0;j<sections.length-1;j++){
+      const lo=ring(sections[j]),hi=ring(sections[j+1]);
+      for(let i=0;i<4;i++){const n=(i+1)%4;panel([lo[i],lo[n],hi[n],hi[i]],4,i===1?.92:.40,1,.2+k*.23);if(i===1||i===3)edge(lo[i],hi[i],4,1,1,.2+k*.23);}
+    }
+    for(const y of [.25,.46,.67]){
+      const r=.15-y*.085;
+      panel([[0,y,0],[dx*r+tx*.014,y,dz*r+tz*.014],[dx*r+tx*.014,y+.014,dz*r+tz*.014],[0,y+.014,0]],4,.85,1,.5);
+    }
+    edge([dx*.038,.94,dz*.038],[dx*.041,bladeHeights[k],dz*.041],4,.93,1,.2+k*.23);
   }
-  edge([0,.12,0],[0,1.18,0],4,1,1,.1);
-  for(const y of [.23,.44,.65,.86]){spire(0,0,.109*(1-y*.35),.012,4,1,y,1,8);}
+  for(let y=.16;y<.82;y+=.06)spire(0,0,.071-(y-.10)*.03,.007,4,1,y,1,8);
   for(let i=-21;i<=21;i++)if(Math.abs(i)>3){block(i*.043,0,.040,.023,.045,4,2);block(0,i*.043,.023,.040,.045,4,2);}
   // Sparse atmospheric grain remains around the solid city, not across every facade.
   for(let i=0;i<4200;i++){
@@ -198,10 +230,12 @@
     precision highp float;
     attribute vec4 aPosition;
     attribute vec4 aMaterial;
+    attribute vec3 aNormal;
     uniform float uTime,uDpr,uSplit,uTower,uRuin,uBlast,uUnder,uSelected,uHovered,uMap,uExposure,uPass;
     uniform vec2 uTilt;
     varying vec3 vColor;
     varying float vAlpha;
+    varying float vEmission;
     vec3 palette(float q){
       if(q<.5)return vec3(1.0,.23,.29);
       if(q<1.5)return vec3(.31,.93,.63);
@@ -252,26 +286,41 @@
       if(abs(kind-1.0)<.1){vColor=mix(vec3(.15,.53,.82),vec3(.73,.94,1.0),shade);vAlpha*=1.8;}
       if(kind>3.5)vAlpha*=2.5;
       if(seed>.982){vAlpha*=1.7;vColor=mix(vColor,vec3(.86,.94,1.0),.3);}
-      if(uPass<.5){vAlpha*=uExposure*.36;}
-      else {
-        // A coherent translucent body and a precise roof/edge pass carry half the image.
-        float material=uPass<1.5?.47:.58;
-        vAlpha=alpha*material*(.55+shade*.45)*(1.0-uBlast*.96);
-        vAlpha*=.92+.18*pow(.5+.5*sin(p.y*9.0-uTime*.8),12.0);
-        vAlpha*=1.0+selected*uMap*.28;
-        if(abs(kind-1.0)<.1)vAlpha*=1.55;
+      float beacon=aMaterial.w;
+      float diffuse=.18+.82*abs(dot(normalize(aNormal),normalize(vec3(-.6,.9,.7))));
+      float fresnel=pow(1.0-abs(dot(normalize(aNormal),normalize(vec3(-.27,.54,.58)))),2.5);
+      vEmission=.10+beacon*.8;
+      if(uPass<.5){vAlpha*=uExposure*.29;vEmission=.22+beacon*.65;}
+      else if(uPass<1.5){
+        // Darker translucent bodies, illuminated faces and selected window lights.
+        vColor*=.25+diffuse*.61;
+        vColor+=vec3(.018,.045,.065)*fresnel;
+        vColor=mix(vColor,vec3(.70,.90,1.0),beacon*.58);
+        vAlpha=alpha*(.31+diffuse*.36+fresnel*.10)*(1.0-uBlast*.96);
+        vAlpha*=.55+shade*.45;
+        vAlpha=mix(vAlpha,alpha*.85,beacon);
+        vEmission=beacon*.85+fresnel*.12;
+        if(abs(kind-1.0)<.1){vColor*=1.22;vEmission+=.16;}
+      }else{
+        // Structural edges carry the silhouette; floor joints remain subordinate.
+        vAlpha=alpha*(.025+.78*pow(shade,2.5))*(1.0-uBlast*.96);
+        vColor=mix(vColor,vec3(.72,.94,1.0),pow(shade,5.0)*.35);
+        vEmission=pow(shade,4.0)*.85;
+        if(abs(kind-1.0)<.1){vAlpha*=1.3;vEmission*=1.4;}
       }
+      vAlpha*=1.0+selected*uMap*.18;
       // A restrained reconstruction sweep travels over the architecture itself.
       float scan=exp(-pow((p.y-mod(uTime*.12,1.4))/.055,2.0));
       vColor=mix(vColor,vec3(.67,.89,1.0),scan*.12*(1.0-uBlast));
       vAlpha*=1.0+scan*.18;
+      vEmission+=scan*.18;
       gl_PointSize=max(1.0,(.57+pow(seed,12.0)*1.0)*uDpr);
       float depth=-(p.z*.58+p.y*.54-p.x*.27)/2.0;
       depth-=uPass<.5?.0006:uPass>1.5?.001:0.0;
       gl_Position=vec4(xx/1.27,-yy/1.27,depth,1.0);
     }`;
-  const fragment = `precision mediump float;uniform highp float uPass;varying vec3 vColor;varying float vAlpha;
-    void main(){float a=vAlpha;if(uPass<.5){float d=length(gl_PointCoord-.5)*2.0;a*=1.0-smoothstep(.1,1.0,d);}else if(uPass<1.5){a*=.94+.06*sin(gl_FragCoord.y*2.0);}if(a<.008)discard;gl_FragColor=vec4(vColor,a);}`;
+  const fragment = `precision mediump float;uniform highp float uPass;uniform float uBloom;varying vec3 vColor;varying float vAlpha;varying float vEmission;
+    void main(){float a=vAlpha*mix(1.0,vEmission,uBloom);if(uPass<.5){float d=length(gl_PointCoord-.5)*2.0;a*=1.0-smoothstep(.1,1.0,d);}else if(uPass<1.5){a*=.94+.06*sin(gl_FragCoord.y*2.0);}if(a<.008)discard;gl_FragColor=vec4(vColor,a);}`;
 
   function cityRenderer(canvas, isMap) {
     const cx = canvas.getContext("2d"), off = document.createElement("canvas");
@@ -289,9 +338,9 @@
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {console.warn("City renderer:",gl.getProgramInfoLog(program));return false;}
       gl.useProgram(program);
       buffers=[data,surfaceData,contourData].map(array=>{const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);return buffer;});
-      attributes=["aPosition","aMaterial"].map(name=>gl.getAttribLocation(program,name));
+      attributes=["aPosition","aMaterial","aNormal"].map(name=>gl.getAttribLocation(program,name));
       attributes.forEach(loc=>gl.enableVertexAttribArray(loc));
-      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
+      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass","Bloom"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
       gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
       return true;
@@ -319,16 +368,23 @@
         if(state.Under>.2||state.Blast>.05)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);
         for(const [k,v]of Object.entries({...state,Time:time,Dpr:dpr,Selected:selected,Hovered:isMap?zones.indexOf(source.dataset.hover):-1,Map:isMap?1:0,Exposure:Math.min(1,Math.pow(width/520,1.5))}))gl.uniform1f(uniforms[k],v);
         gl.uniform2f(uniforms.Tilt,tilt.x,tilt.y);
-        for(const [pass,mode,count]of [[1,gl.TRIANGLES,surfaceData.length/8],[2,gl.LINES,contourData.length/8],[0,gl.POINTS,data.length/8]]){
-          gl.uniform1f(uniforms.Pass,pass);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[pass]);
-          attributes.forEach((loc,i)=>gl.vertexAttribPointer(loc,4,gl.FLOAT,false,32,i*16));
-          gl.depthMask(pass===1);
-          gl.blendFuncSeparate(gl.SRC_ALPHA,pass===1?gl.ONE_MINUS_SRC_ALPHA:gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-          gl.drawArrays(mode,0,count);
+        function render(bloom){
+          gl.uniform1f(uniforms.Bloom,bloom);
+          for(const [pass,mode,count]of [[1,gl.TRIANGLES,surfaceData.length/stride],[2,gl.LINES,contourData.length/stride],[0,gl.POINTS,data.length/stride]]){
+            gl.uniform1f(uniforms.Pass,pass);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[pass]);
+            attributes.forEach((loc,i)=>gl.vertexAttribPointer(loc,i===2?3:4,gl.FLOAT,false,stride*4,i*16));
+            gl.depthMask(pass===1);
+            gl.blendFuncSeparate(gl.SRC_ALPHA,pass===1?gl.ONE_MINUS_SRC_ALPHA:gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+            gl.drawArrays(mode,0,count);
+          }
         }
+        render(0);
+        cx.drawImage(off,0,0,width,width);
+        gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);render(1);
         cx.save();cx.globalCompositeOperation="lighter";
-        cx.globalAlpha=.14;cx.filter="blur(6px)";cx.drawImage(off,0,0,width,width);
-        cx.filter="none";cx.globalAlpha=1;cx.drawImage(off,0,0,width,width);cx.restore();
+        cx.globalAlpha=.48;cx.filter="blur(7px)";cx.drawImage(off,0,0,width,width);
+        cx.globalAlpha=.13;cx.filter="blur(18px)";cx.drawImage(off,0,0,width,width);
+        cx.globalAlpha=.22;cx.filter="blur(2px)";cx.drawImage(off,0,0,width,width);cx.restore();
         canvas.dataset.renderer="hybrid-hologram";
         fallbackKey="";
       } else {
@@ -349,18 +405,18 @@
           return step===2?"#ec304c":step>=3||array[i+6]===4?colors[array[i+3]]:"#8eb6d2";
         };
         if(step!==2){
-          for(let i=0;i<surfaceData.length;i+=24){
+          for(let i=0;i<surfaceData.length;i+=stride*3){
             if(!visible(surfaceData,i))continue;
             cx.fillStyle=paint(surfaceData,i,.12+surfaceData[i+4]*.22);cx.beginPath();
-            for(let j=0;j<3;j++){const p=project(surfaceData,i+j*8);if(j)cx.lineTo(...p);else cx.moveTo(...p);}cx.closePath();cx.fill();
+            for(let j=0;j<3;j++){const p=project(surfaceData,i+j*stride);if(j)cx.lineTo(...p);else cx.moveTo(...p);}cx.closePath();cx.fill();
           }
           cx.lineWidth=.65;
-          for(let i=0;i<contourData.length;i+=16){
+          for(let i=0;i<contourData.length;i+=stride*2){
             if(!visible(contourData,i))continue;
-            cx.strokeStyle=paint(contourData,i,.32);cx.beginPath();cx.moveTo(...project(contourData,i));cx.lineTo(...project(contourData,i+8));cx.stroke();
+            cx.strokeStyle=paint(contourData,i,.32);cx.beginPath();cx.moveTo(...project(contourData,i));cx.lineTo(...project(contourData,i+stride));cx.stroke();
           }
         }
-        for(let i=0;i<data.length;i+=64){
+        for(let i=0;i<data.length;i+=stride*8){
           if(!visible(data,i))continue;
           cx.fillStyle=paint(data,i,.15+data[i+4]*.35);const p=project(data,i);cx.fillRect(...p,.8,.8);
         }
