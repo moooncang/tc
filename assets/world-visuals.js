@@ -7,7 +7,7 @@
   let seed = 261103;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const vertices=[],surfaces=[],contours=[];
-  const density=12500;
+  const density=8200;
   const stride=11;
   function solidVertex(list,p,region,shade,kind,seed,normal=[0,1,0],emission=0){list.push(...p,region,shade,seed,kind,emission,...normal);}
   function point(x,y,z,region,shade,kind=0,normal=[0,1,0],emission=0){vertices.push(x,y,z,region,shade,random(),kind,emission,...normal);}
@@ -226,6 +226,9 @@
   }
   for(const [x,z]of [[-.54,-.2],[.12,.27],[.62,-.42],[-.42,.48]]){block(x,z,.15,.11,.035,5,4,-.14);cylinder(x,z,.035,.05,5,4,-.105,12);}
   const data = new Float32Array(vertices), surfaceData = new Float32Array(surfaces), contourData = new Float32Array(contours);
+  const surfaceOrder=Array.from({length:surfaceData.length/(stride*3)},(_,i)=>i*stride*3);
+  const faceDepth=i=>[0,1,2].reduce((sum,k)=>{const j=i+k*stride;return sum+surfaceData[j+2]*.58+surfaceData[j+1]*.54-surfaceData[j]*.27;},0);
+  surfaceOrder.sort((a,b)=>faceDepth(a)-faceDepth(b));
   const vertex = `
     precision highp float;
     attribute vec4 aPosition;
@@ -233,9 +236,19 @@
     attribute vec3 aNormal;
     uniform float uTime,uDpr,uSplit,uTower,uRuin,uBlast,uUnder,uSelected,uHovered,uMap,uExposure,uPass;
     uniform vec2 uTilt;
+    uniform vec4 uFocusA,uFocusB;
+    uniform float uCueAge,uMapAge;
     varying vec3 vColor;
     varying float vAlpha;
     varying float vEmission;
+    varying vec3 vWorld;
+    varying float vFocus;
+    float response(vec4 focus,float age,vec3 p){
+      float mask=1.0-smoothstep(focus.w*.62,focus.w,length((p-focus.xyz)*vec3(1.0,.12,1.0)));
+      float rise=exp(-pow((p.y-max(0.0,age)*.55)/.15,2.0));
+      float pulse=(1.0-exp(-max(age,0.0)*9.0))*exp(-max(age,0.0)*.75);
+      return mask*(.10+step(0.0,age)*(rise*.8+pulse*.7));
+    }
     vec3 palette(float q){
       if(q<.5)return vec3(1.0,.23,.29);
       if(q<1.5)return vec3(.31,.93,.63);
@@ -276,51 +289,72 @@
       float xx=p.x*.84+p.z*.40;
       float yy=p.z*.58-p.x*.27-p.y*.96+.23;
       float selected=max(1.0-step(.1,abs(q-uSelected)),(1.0-step(.1,abs(q-uHovered)))*.75);
-      vec3 cold=mix(vec3(.14,.31,.45),vec3(.77,.89,.98),shade);
-      float colored=uSplit*(.43+selected*uMap*.30);
-      vColor=mix(cold,palette(q)*(.45+shade*.65),colored);
-      vColor=mix(vColor,vec3(1.0,.12,.2),uBlast*.8);
-      if(kind>3.5)vColor=mix(vec3(.48,.24,.12),vec3(1.0,.67,.37),shade);
-      float shimmer=.86+.14*sin(seed*90.0+uTime*(.4+seed));
-      vAlpha=alpha*shimmer*(.33+shade*.55)*(1.0+selected*uMap*.42);
-      if(abs(kind-1.0)<.1){vColor=mix(vec3(.15,.53,.82),vec3(.73,.94,1.0),shade);vAlpha*=1.8;}
-      if(kind>3.5)vAlpha*=2.5;
-      if(seed>.982){vAlpha*=1.7;vColor=mix(vColor,vec3(.86,.94,1.0),.3);}
       float beacon=aMaterial.w;
-      float diffuse=.18+.82*abs(dot(normalize(aNormal),normalize(vec3(-.6,.9,.7))));
-      float fresnel=pow(1.0-abs(dot(normalize(aNormal),normalize(vec3(-.27,.54,.58)))),2.5);
-      vEmission=.10+beacon*.8;
-      if(uPass<.5){vAlpha*=uExposure*.29;vEmission=.22+beacon*.65;}
-      else if(uPass<1.5){
-        // Darker translucent bodies, illuminated faces and selected window lights.
-        vColor*=.25+diffuse*.61;
-        vColor+=vec3(.018,.045,.065)*fresnel;
-        vColor=mix(vColor,vec3(.70,.90,1.0),beacon*.58);
-        vAlpha=alpha*(.31+diffuse*.36+fresnel*.10)*(1.0-uBlast*.96);
-        vAlpha*=.55+shade*.45;
-        vAlpha=mix(vAlpha,alpha*.85,beacon);
-        vEmission=beacon*.85+fresnel*.12;
-        if(abs(kind-1.0)<.1){vColor*=1.22;vEmission+=.16;}
+      vec3 n=normalize(aNormal),view=normalize(vec3(-.27,.54,.58));
+      if(dot(n,view)<0.0)n=-n;
+      vec3 light=normalize(vec3(-.70,1.0,.35));
+      float diffuse=max(0.0,dot(n,light));
+      float rim=pow(1.0-abs(dot(n,view)),3.0);
+      float specular=pow(max(dot(n,normalize(light+view)),0.0),24.0);
+      float heightLight=.48+.52*smoothstep(-.035,.25,p.y);
+      vec3 tint=mix(vec3(.18,.55,.76),palette(q),uSplit*.48);
+      if(abs(kind-1.0)<.1)tint=vec3(.15,.70,.95);
+      if(kind>3.5)tint=vec3(1.0,.44,.16);
+      tint=mix(tint,vec3(1.0,.09,.18),uBlast*.9);
+      float mapped=selected*uMap;
+      float focus=(response(uFocusA,uCueAge-.08,aPosition.xyz)+response(uFocusB,uCueAge-.66,aPosition.xyz))*(1.0-uMap);
+      focus+=mapped*(.16+.65*exp(-uMapAge*.85)*exp(-pow((p.y-uMapAge*.42)/.20,2.0)));
+      focus*=1.0-step(2.5,kind)*step(kind,3.5);
+      vFocus=focus;
+      vWorld=p;
+      if(uPass<.5){
+        // Sparse dust belongs to the volume, with only a few luminous suspended grains.
+        vColor=mix(tint,vec3(.68,.89,1.0),.28);
+        vAlpha=alpha*uExposure*(.025+shade*.075+pow(seed,30.0)*.12)*(1.0+focus*2.0);
+        if(abs(kind-3.0)<.1)vAlpha*=2.0;
+        vEmission=.25+focus*.5;
+      }else if(uPass<1.5){
+        // Lit, nearly opaque surfaces preserve foreground/background separation.
+        vColor=tint*(.20+diffuse*.84)*heightLight;
+        vColor+=vec3(.15,.27,.34)*specular+ tint*rim*.18;
+        vColor*=.74+shade*.30;
+        vColor=mix(vColor,tint*.66+vec3(.24,.32,.35),beacon*.74);
+        vColor+=tint*focus*.38;
+        vAlpha=alpha*(.74+rim*.12)*(1.0-uBlast*.96);
+        vEmission=.025+beacon*.65+rim*.08+focus*.48;
+        if(abs(kind-1.0)<.1){vColor*=1.20;vEmission+=.08;}
+        if(p.y<0.0&&kind<3.5){vAlpha*=.35;vColor*=.65;}
       }else{
-        // Structural edges carry the silhouette; floor joints remain subordinate.
-        vAlpha=alpha*(.025+.78*pow(shade,2.5))*(1.0-uBlast*.96);
-        vColor=mix(vColor,vec3(.72,.94,1.0),pow(shade,5.0)*.35);
-        vEmission=pow(shade,4.0)*.85;
-        if(abs(kind-1.0)<.1){vAlpha*=1.3;vEmission*=1.4;}
+        // Only bright architectural accents emit; floor joints no longer form a wire cage.
+        vColor=mix(tint,vec3(.60,.85,1.0),.24);
+        vAlpha=alpha*(.009+.19*pow(shade,4.0))*(1.0-uBlast*.96);
+        vAlpha*=1.0+focus*.65;
+        vEmission=.10*pow(shade,6.0)+focus*.35;
+        if(abs(kind-1.0)<.1)vAlpha*=1.3;
       }
-      vAlpha*=1.0+selected*uMap*.18;
-      // A restrained reconstruction sweep travels over the architecture itself.
-      float scan=exp(-pow((p.y-mod(uTime*.12,1.4))/.055,2.0));
-      vColor=mix(vColor,vec3(.67,.89,1.0),scan*.12*(1.0-uBlast));
-      vAlpha*=1.0+scan*.18;
-      vEmission+=scan*.18;
+      vColor*=1.0+mapped*.20;
       gl_PointSize=max(1.0,(.57+pow(seed,12.0)*1.0)*uDpr);
       float depth=-(p.z*.58+p.y*.54-p.x*.27)/2.0;
       depth-=uPass<.5?.0006:uPass>1.5?.001:0.0;
       gl_Position=vec4(xx/1.27,-yy/1.27,depth,1.0);
     }`;
-  const fragment = `precision mediump float;uniform highp float uPass;uniform float uBloom;varying vec3 vColor;varying float vAlpha;varying float vEmission;
-    void main(){float a=vAlpha*mix(1.0,vEmission,uBloom);if(uPass<.5){float d=length(gl_PointCoord-.5)*2.0;a*=1.0-smoothstep(.1,1.0,d);}else if(uPass<1.5){a*=.94+.06*sin(gl_FragCoord.y*2.0);}if(a<.008)discard;gl_FragColor=vec4(vColor,a);}`;
+  const fragment = `precision mediump float;
+    uniform highp float uPass;uniform float uBloom;uniform highp float uTime;
+    varying vec3 vColor;varying float vAlpha;varying float vEmission;varying vec3 vWorld;varying float vFocus;
+    void main(){
+      float sheen=exp(-pow((vWorld.y-mod(uTime*.10,1.5))/.065,2.0));
+      float a=vAlpha*mix(1.0,vEmission+sheen*.12,uBloom);
+      vec3 color=vColor;
+      if(uPass<.5){float d=length(gl_PointCoord-.5)*2.0;a*=1.0-smoothstep(.1,1.0,d);}
+      else if(uPass<1.5){
+        // Fine transmission texture stays within the lit planes, never over the page.
+        float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+        float film=.97+.03*sin(vWorld.y*540.0);
+        color*=film*(.97+grain*.06);
+        color+=vec3(.045,.09,.12)*vFocus+vec3(.06,.14,.19)*sheen;
+      }
+      if(a<.006)discard;gl_FragColor=vec4(color,a);
+    }`;
 
   function cityRenderer(canvas, isMap) {
     const cx = canvas.getContext("2d"), off = document.createElement("canvas");
@@ -340,7 +374,7 @@
       buffers=[data,surfaceData,contourData].map(array=>{const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);return buffer;});
       attributes=["aPosition","aMaterial","aNormal"].map(name=>gl.getAttribLocation(program,name));
       attributes.forEach(loc=>gl.enableVertexAttribArray(loc));
-      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass","Bloom"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
+      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass","Bloom","FocusA","FocusB","CueAge","MapAge"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
       gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
       return true;
@@ -351,7 +385,7 @@
       off.addEventListener("webglcontextrestored", () => {lost=!init();});
     }
     const state={Split:isMap?1:0,Tower:isMap?1:0,Ruin:isMap?1:0,Blast:0,Under:0};
-    let size=0,fallbackKey="";
+    let size=0,fallbackKey="",focusKey="",focus=[[0,0,0,.1],[0,0,0,.1]],lastSelection=-2,mapAt=0;
     return (time,dt,source,tilt) => {
       const step=isMap?4:Number(source.dataset.step||0), under=isMap&&source.dataset.level==="under";
       const targets={Split:step>=3?1:0,Tower:step>0?1:0,Ruin:step>=3?1:0,Blast:step===2?1:0,Under:under?1:0};
@@ -360,6 +394,9 @@
       if(!n)return;
       if(size!==n){size=n;canvas.width=canvas.height=off.width=off.height=n;if(gl)gl.viewport(0,0,n,n);}
       const selected=isMap?zones.indexOf(source.querySelector('.zone[aria-pressed="true"]')?.dataset.zone):-1;
+      if(source.dataset.focus!==focusKey){focusKey=source.dataset.focus;focus=focusKey?JSON.parse(focusKey):[[0,0,0,.1],[0,0,0,.1]];}
+      if(selected!==lastSelection){lastSelection=selected;mapAt=time;}
+      const cueAge=reduce.matches?10:Math.max(0,time-Number(source.dataset.cueAt||0));
       const key=`${step}-${under}-${selected}-${n}`;
       if((!gl||lost)&&fallbackKey===key)return;
       cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,width,width);
@@ -368,6 +405,8 @@
         if(state.Under>.2||state.Blast>.05)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);
         for(const [k,v]of Object.entries({...state,Time:time,Dpr:dpr,Selected:selected,Hovered:isMap?zones.indexOf(source.dataset.hover):-1,Map:isMap?1:0,Exposure:Math.min(1,Math.pow(width/520,1.5))}))gl.uniform1f(uniforms[k],v);
         gl.uniform2f(uniforms.Tilt,tilt.x,tilt.y);
+        gl.uniform4fv(uniforms.FocusA,focus[0]);gl.uniform4fv(uniforms.FocusB,focus[1]);
+        gl.uniform1f(uniforms.CueAge,cueAge);gl.uniform1f(uniforms.MapAge,reduce.matches?10:time-mapAt);
         function render(bloom){
           gl.uniform1f(uniforms.Bloom,bloom);
           for(const [pass,mode,count]of [[1,gl.TRIANGLES,surfaceData.length/stride],[2,gl.LINES,contourData.length/stride],[0,gl.POINTS,data.length/stride]]){
@@ -382,10 +421,10 @@
         cx.drawImage(off,0,0,width,width);
         gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);render(1);
         cx.save();cx.globalCompositeOperation="lighter";
-        cx.globalAlpha=.48;cx.filter="blur(7px)";cx.drawImage(off,0,0,width,width);
-        cx.globalAlpha=.13;cx.filter="blur(18px)";cx.drawImage(off,0,0,width,width);
-        cx.globalAlpha=.22;cx.filter="blur(2px)";cx.drawImage(off,0,0,width,width);cx.restore();
-        canvas.dataset.renderer="hybrid-hologram";
+        cx.globalAlpha=.62;cx.filter="blur(8px)";cx.drawImage(off,0,0,width,width);
+        cx.globalAlpha=.20;cx.filter="blur(22px)";cx.drawImage(off,0,0,width,width);
+        cx.globalAlpha=.20;cx.filter="blur(2px)";cx.drawImage(off,0,0,width,width);cx.restore();
+        canvas.dataset.renderer="lit-hologram";
         fallbackKey="";
       } else {
         // A cached still keeps faces, edges and dust on devices without WebGL.
@@ -400,25 +439,30 @@
           if(kind!==4)y+=targets.Under*.38;
           return[(.5+(x*.84+z*.40)/2.54)*width,(.5+(z*.58-x*.27-y*.96+.23)/2.54)*width];
         };
-        const paint=(array,i,alpha)=>{
+        const paint=(array,i,alpha,surface=false)=>{
           cx.globalAlpha=alpha*(under&&array[i+6]!==4?.14:1);
-          return step===2?"#ec304c":step>=3||array[i+6]===4?colors[array[i+3]]:"#8eb6d2";
+          const color=step===2?"#ec304c":step>=3||array[i+6]===4?colors[array[i+3]]:"#71bed9";
+          if(!surface)return color;
+          let light=.25+.75*Math.abs(-array[i+8]*.55+array[i+9]*.75+array[i+10]*.35);
+          if(!isMap&&focus.some(([x,y,z,r])=>Math.hypot(array[i]-x,(array[i+1]-y)*.12,array[i+2]-z)<r))light+=.12;
+          if(array[i+1]<0&&array[i+6]<3.5)cx.globalAlpha*=.35;
+          return `rgb(${[1,3,5].map(j=>Math.min(255,Math.round(parseInt(color.slice(j,j+2),16)*light))).join(',')})`;
         };
         if(step!==2){
-          for(let i=0;i<surfaceData.length;i+=stride*3){
+          for(const i of surfaceOrder){
             if(!visible(surfaceData,i))continue;
-            cx.fillStyle=paint(surfaceData,i,.12+surfaceData[i+4]*.22);cx.beginPath();
+            cx.fillStyle=paint(surfaceData,i,.68+surfaceData[i+4]*.12,true);cx.beginPath();
             for(let j=0;j<3;j++){const p=project(surfaceData,i+j*stride);if(j)cx.lineTo(...p);else cx.moveTo(...p);}cx.closePath();cx.fill();
           }
           cx.lineWidth=.65;
           for(let i=0;i<contourData.length;i+=stride*2){
             if(!visible(contourData,i))continue;
-            cx.strokeStyle=paint(contourData,i,.32);cx.beginPath();cx.moveTo(...project(contourData,i));cx.lineTo(...project(contourData,i+stride));cx.stroke();
+            cx.strokeStyle=paint(contourData,i,.08);cx.beginPath();cx.moveTo(...project(contourData,i));cx.lineTo(...project(contourData,i+stride));cx.stroke();
           }
         }
         for(let i=0;i<data.length;i+=stride*8){
           if(!visible(data,i))continue;
-          cx.fillStyle=paint(data,i,.15+data[i+4]*.35);const p=project(data,i);cx.fillRect(...p,.8,.8);
+          cx.fillStyle=paint(data,i,.06+data[i+4]*.16);const p=project(data,i);cx.fillRect(...p,.8,.8);
         }
         cx.globalAlpha=1;canvas.dataset.renderer="canvas-hologram";fallbackKey=key;
       }
@@ -434,21 +478,9 @@
     host.addEventListener("pointermove",e=>{const r=host.getBoundingClientRect();tilt.x=(e.clientX-r.left)/r.width-.5;tilt.y=(e.clientY-r.top)/r.height-.5;},{passive:true});
     host.addEventListener("pointerleave",()=>{tilt.x=tilt.y=0;});
   }
-  const dia=document.querySelector(".dia"), map=document.querySelector("#map"), reach=document.querySelector(".reach");
+  const dia=document.querySelector(".dia"), map=document.querySelector("#map");
   mount(dia,canvas=>{const render=cityRenderer(canvas,false);return(t,dt,tilt)=>render(t,dt,dia.closest("#timeline"),tilt);});
   mount(map,canvas=>{const render=cityRenderer(canvas,true);return(t,dt,tilt)=>render(t,dt,map,tilt);});
-  mount(reach,canvas=>{
-    const cx=canvas.getContext("2d"), field=window.AegisParticles.create(canvas,{lightStrength:0});let rank=4, previous=4, burst=0, size=0;
-    return(t,dt)=>{
-      const next=Number(reach.dataset.rank||0);
-      if(previous!==next){burst=1;previous=next;}
-      rank+=(next-rank)*(reduce.matches?1:1-Math.exp(-dt*4));burst*=Math.exp(-dt*2);
-      const w=canvas.clientWidth,dpr=Math.min(devicePixelRatio||1,2),n=Math.round(w*dpr);
-      if(!n)return;if(size!==n){size=n;canvas.width=canvas.height=n;}
-      cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,w,w);
-      field.draw(cx,{x:w/2,y:w/2,R:w*(.20+rank*.06),t,voice:burst*.7,surge:0,corrupt:0,calm:reduce.matches,dpr});
-    };
-  });
   let raf=0,last=0;
   function schedule(){if(!raf&&!document.hidden&&jobs.some(j=>j.visible))raf=requestAnimationFrame(frame);}
   function frame(now){
@@ -459,7 +491,7 @@
   const observer=new IntersectionObserver(entries=>{for(const e of entries){const j=jobs.find(j=>j.host===e.target);j.visible=e.isIntersecting;}schedule();},{rootMargin:"80px"});
   for(const job of jobs)observer.observe(job.host);
   const changes=new MutationObserver(schedule);
-  for(const host of [document.querySelector("#timeline"),map,reach])if(host)changes.observe(host,{attributes:true,attributeFilter:["data-step","data-level","data-rank","data-hover","aria-pressed"],subtree:host===map});
+  for(const host of [document.querySelector("#timeline"),map])if(host)changes.observe(host,{attributes:true,attributeFilter:["data-step","data-level","data-rank","data-hover","aria-pressed"],subtree:host===map});
   new ResizeObserver(schedule).observe(document.body);
   document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else{last=0;schedule();}});
   reduce.addEventListener("change",schedule);

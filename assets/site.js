@@ -106,16 +106,32 @@ function timeline() {
     [["CROSSWALL","십자 장벽","네 쿼터로 갈라진 도시"],["CHECKPOINT","통행증 · 검문소","경계마다 통행 통제"]],
     [["NOW","히어로의 흔적 금지","이름 · 마스크 · 심벌"],["REGISTRY","이능자 등록","소속 쿼터의 빌런에게"]],
   ];
-  const noteTargets=[[[25,49],[70,55]],[[50,22],[66,60]],[[50,40],[50,65]],[[44,61],[63,70]],[[25,50],[70,53]]];
+  // The same world positions drive the leader endpoints and the illuminated buildings.
+  const noteFocus=[
+    [[-.49,.23,-.50,.29],[.51,.16,-.66,.32]],
+    [[0,.91,0,.20],[0,.10,0,.40]],
+    [[0,.62,0,.24],[0,.10,0,.40]],
+    [[-.42,.045,0,.18],[0,.045,.57,.15]],
+    [[-.49,.23,-.50,.29],[.51,.16,-.66,.32]],
+  ];
   const notes=document.createElement("div");notes.className="holo-notes";$(".dia",sec).append(notes);
   function showNotes(i){
-    const [a,b]=noteTargets[i];
+    const project=([x,y,z])=>{
+      if(i>=3){if(x&&z){x+=Math.sign(x)*.065;z+=Math.sign(z)*.065;}else if(!x&&!z)y*=.78;}
+      return [(-10+( .5+(x*.84+z*.40)/2.54)*120+4)/1.08,(-10+(.5+(z*.58-x*.27-y*.96+.23)/2.54)*120+8)/1.16];
+    };
+    const [a,b]=noteFocus[i].map(project);
+    sec.dataset.focus=JSON.stringify(noteFocus[i]);
+    sec.dataset.cueAt=performance.now()/1000;
     const target=([x,y])=>`<g class="holo-target"><circle cx="${x}" cy="${y}" r="1.15"/><circle class="holo-pin" cx="${x}" cy="${y}" r=".25"/><path d="M ${x-2.1} ${y} h .6 M ${x+1.5} ${y} h .6"/></g>`;
     const letters=text=>[...text].map((ch,k)=>`<i style="--letter:${k}">${ch===" "?"&nbsp;":ch}</i>`).join("");
-    notes.innerHTML=`<svg class="holo-leaders" viewBox="0 0 100 100" aria-hidden="true"><path class="holo-route" d="M 20 13 H 31 L ${a[0]} ${a[1]}"/><path class="holo-route route-secondary" d="M 79 82 H 71 L ${b[0]} ${b[1]}"/>${target(a)}${target(b)}</svg>${hologramNotes[i].map((n,j)=>`<div class="holo-note note-${j}" style="--delay:${j*.23}s"><small class="holo-eyebrow">${n[0]}</small><b>${letters(n[1])}</b><span>${n[2]}</span><em class="holo-rule" aria-hidden="true"></em></div>`).join("")}`;
+    notes.innerHTML=`<svg class="holo-leaders" viewBox="0 0 100 100" aria-hidden="true"><path class="holo-route" d="M 20 13 H 31 L ${a[0]} ${a[1]}"/><path class="holo-route route-secondary" d="M 79 82 H 71 L ${b[0]} ${b[1]}"/>${target(a)}${target(b)}</svg>${hologramNotes[i].map((n,j)=>`<div class="holo-note note-${j}" style="--delay:${.16+j*.58}s"><small class="holo-eyebrow">${n[0]}</small><b>${letters(n[1])}</b><span>${n[2]}</span><em class="holo-rule" aria-hidden="true"></em></div>`).join("")}`;
   }
 
   let cur = -1;
+  new IntersectionObserver(entries=>{
+    if(entries[0].isIntersecting)showNotes(Math.max(0,cur));
+  },{threshold:.35}).observe($(".dia",sec));
   return () => {
     const r = sec.getBoundingClientRect(), p = Math.min(.999, Math.max(0, -r.top / (r.height - innerHeight))), i = Math.floor(p * T.length);
     if (i === cur) return; cur = i;
@@ -280,13 +296,19 @@ function power() {
   });
 
   const sc = $("#scale"), G = D.등급;
-  sc.innerHTML = `<div class="reach"><canvas aria-hidden="true"></canvas><b class="tall"></b></div>
+  sc.innerHTML = `<div class="reach"><canvas aria-hidden="true"></canvas><div class="rank-insignia" aria-hidden="true"><small></small><b class="tall"></b></div><div class="reach-caption" aria-hidden="true"></div></div>
     <input type="range" min="0" max="${G.length - 1}" step="1" aria-label="등급">
-    <div class="ticks">${G.map((g, i) => `<button type="button" data-g="${i}" aria-label="${g.이름}">${g.기호}</button>`).join("")}</div>
+    <div class="ticks">${G.map((g, i) => `<button type="button" data-g="${i}" aria-label="${g.이름}"><b>${g.기호}</b><small>${g.영문}</small></button>`).join("")}</div>
     <div class="now" aria-live="polite"></div><p class="foot">${D.등급주석}</p>`;
   const range = $("input", sc), mark = $(".reach .tall", sc);
   function setG(i) {               // 등급을 올리면 힘이 미치는 범위가 한 겹씩 넓어진다
-    const g = G[i], m = D.인물.filter(c => c.등급 === g.기호);
+    const g = G[i];
+    if(!g)return;
+    const m = D.인물.filter(c => c.등급 === g.기호);
+    sc.style.setProperty("--rank-color",["#89b9db","#6bddd5","#aa9eff","#efbd76","#ff687d"][i]);
+    sc.style.setProperty("--rank-progress",`${i/(G.length-1)*100}%`);
+    $(".rank-insignia small",sc).textContent=g.영문;
+    $(".reach-caption",sc).textContent=g.범위;
     range.value = i; range.setAttribute("aria-valuetext", g.이름);
     $(".reach", sc).dataset.rank = i;
     mark.textContent = g.기호; mark.classList.remove("flip"); void mark.offsetWidth; mark.classList.add("flip");
