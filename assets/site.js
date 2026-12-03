@@ -99,11 +99,26 @@ function timeline() {
   $("#tl-text").innerHTML = T.map(s => `<div class="tl-step"><h3>${tall(s.표제)}</h3><p class="kt">${s.제목}</p><p>${s.글}</p>${s.표식 ? `<ul>${s.표식.map(t => `<li>${t}</li>`).join("")}</ul>` : ""}</div>`).join("");
   $("#tl-rail").innerHTML = T.map(() => "<i></i>").join("");
   const steps = $$(".tl-step", sec), rail = $$("#tl-rail i");
+  const hologramNotes=[
+    [["GEN 2","이능자 출현","수천 명에 하나"],["HERO / VILLAIN","등록과 보호","히어로와 빌런의 구분"]],
+    [["AEGIS","이지스 타워","세계 히어로 연합의 본부"],["BEFORE V-DAY","가장 안전한 도시","도시 한가운데의 본부"]],
+    [["V-DAY","사흘간의 전투","전 세계 히어로 소집"],["AEGIS","본부 붕괴","히어로 전원 사망"]],
+    [["CROSSWALL","십자 장벽","네 쿼터로 갈라진 도시"],["CHECKPOINT","통행증 · 검문소","경계마다 통행 통제"]],
+    [["NOW","히어로의 흔적 금지","이름 · 마스크 · 심벌"],["REGISTRY","이능자 등록","소속 쿼터의 빌런에게"]],
+  ];
+  const noteTargets=[[[25,49],[70,55]],[[50,22],[66,60]],[[50,40],[50,65]],[[44,61],[63,70]],[[25,50],[70,53]]];
+  const notes=document.createElement("div");notes.className="holo-notes";$(".dia",sec).append(notes);
+  function showNotes(i){
+    const [a,b]=noteTargets[i];
+    notes.innerHTML=`<svg class="holo-leaders" viewBox="0 0 100 100" aria-hidden="true"><path d="M 20 13 H 31 L ${a[0]} ${a[1]}"/><path d="M 79 82 H 71 L ${b[0]} ${b[1]}"/><circle cx="${a[0]}" cy="${a[1]}" r=".65"/><circle cx="${b[0]}" cy="${b[1]}" r=".65"/></svg>${hologramNotes[i].map((n,j)=>`<div class="holo-note note-${j}" style="--delay:${j*.24}s"><small>${n[0]}</small><b>${n[1]}</b><span>${n[2]}</span></div>`).join("")}`;
+  }
+
   let cur = -1;
   return () => {
     const r = sec.getBoundingClientRect(), p = Math.min(.999, Math.max(0, -r.top / (r.height - innerHeight))), i = Math.floor(p * T.length);
     if (i === cur) return; cur = i;
     sec.dataset.step = i; sec.classList.toggle("split", i >= 3);
+    showNotes(i);
     steps.forEach((el, k) => { el.classList.toggle("on", k === i); el.classList.toggle("past", k < i); });
     rail.forEach((el, k) => el.classList.toggle("on", k <= i));
     scramble($(".tall", steps[i]));

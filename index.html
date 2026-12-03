@@ -101,7 +101,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #defeat{filter:none}
 }
 </style>
-<link rel="stylesheet" href="assets/finish.css?v=20261204h">
+<link rel="stylesheet" href="assets/finish.css?v=20261204j">
 </head>
 <body>
 <main id="stage" data-stage="idle">
@@ -124,7 +124,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 
-<script src="assets/aegis-particles.js?v=20261204h"></script>
+<script src="assets/aegis-particles.js?v=20261204j"></script>
 <script>
 /* ── 설정: 문구·색·시간은 여기서 고친다 ── */
 const 설정 = {
@@ -200,10 +200,20 @@ function paintLines(now) {
     for (let i = 0; i < L.shown; i++) s += L.text[i] === " " ? " " : rnd() < p ? junk() : L.text[i];
     if (L.shown < L.text.length && !calm) s += junk();   // 찍히는 자리의 글자는 아직 깨져 있다
     if (L.el.textContent !== s) L.el.textContent = s;
+    // Trigger from the rendered glyph count, so the action and text share a frame.
+    if(!calm&&L.shown>L.reacted){
+      for(let i=L.reacted;i<L.shown;i++){
+        const ch=L.text[i];if(ch===" ")continue;
+        const word=L.text.slice(0,i+1).trim().split(/\s+/).length-1+L.line*5;
+        const kind=i===0?"start":/[.,!?]/.test(ch)?"end":L.text[i-1]===" "?"word":"glyph";
+        particleSigil?.accent({kind,word,index:i,strength:.90+(ch.charCodeAt(0)%7)*.035,at:now/1000});
+      }
+      L.reacted=L.shown;
+    }
   }
 }
 async function type(text, id, speed = 설정.글자속도) {
-  const L = { el: linesEl.appendChild(document.createElement("p")), text, shown: calm ? text.length : 0 };
+  const L = { el: linesEl.appendChild(document.createElement("p")), text, shown: calm ? text.length : 0, reacted: 0, line: lines.length };
   lines.push(L); say.textContent = text;
   if (calm) return wait(900, id);
   for (let i = 1; i <= text.length; i++) {
@@ -225,6 +235,7 @@ function frame(now) {
   if (S.stage === "hack") S.corrupt = Math.min(1, (now - S.hackAt) / 설정.침입시간);
   const c = S.corrupt, wild = !calm && S.stage === "hack";
 
+  paintLines(now);
   cx.globalCompositeOperation = "source-over"; cx.shadowBlur = 0; cx.clearRect(0, 0, W, H);
   if (S.stage !== "gone") {
     const x = W / 2, y = H * (.46 - .12 * S.lift), R = Math.min(W * .3, H * .2) * (1 - .12 * S.lift);
@@ -236,7 +247,6 @@ function frame(now) {
       cx.drawImage(cv, 0, sy * DPR, cv.width, sh * DPR, dx, sy, W, sh);
     }
   }
-  paintLines(now);
 
   const fuzz = wild ? Math.min(.16, c * .16) : 0;   // 잡음
   nz.style.opacity = fuzz;
@@ -274,6 +284,7 @@ async function play() {
     await type(설정.끊기는대사, id);
 
     S.stage = stage.dataset.stage = "hack"; S.hackAt = performance.now();
+    if(!calm)particleSigil?.accent({kind:"cut",word:lines.length*5,at:S.hackAt/1000});
     if (!calm) flash.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 420, easing: "ease-out" });
     type(설정.경고대사, id, 24).catch(e => { if (e !== CANCEL) throw e; });
     await wait(500, id);
@@ -301,6 +312,7 @@ function enter() {
   $("#replay").focus({ preventScroll: true });
 }
 function reset() {
+  particleSigil?.resetAccents();
   run++; S = fresh(); lines = []; linesEl.textContent = ""; say.textContent = "";
   feed.classList.remove("off"); feed.style.transform = "";
   stamps.forEach(el => { el.classList.remove("on"); el.style.translate = el.style.opacity = ""; });

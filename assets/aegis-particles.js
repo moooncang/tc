@@ -8,6 +8,7 @@ window.AegisParticles = (() => {
     uniform float uTime,uDpr,uEnergy,uPulse,uImpact,uCorrupt,uHack,uRadiance,uBloom;
     uniform vec4 uWaves[8];
     uniform float uStrength[8];
+    uniform vec4 uAccents[8],uAccentStyle[8];
     uniform vec2 uPointer;
     varying vec3 vColor;
     varying float vAlpha;
@@ -48,7 +49,29 @@ window.AegisParticles = (() => {
         illumination+=front;
         p+=delta/max(dist,.08)*front*.026;
       }
-      float light=min(1.7,illumination)*uRadiance;
+      // Typed glyphs add brief local actions on top of the unchanged drifting field.
+      vec3 action=vec3(0.0);
+      float accentLight=0.0;
+      for(int i=0;i<8;i++){
+        float age=uAccents[i].w,power=uAccentStyle[i].z;
+        vec3 delta=p-uAccents[i].xyz;
+        float d=length(delta),local=exp(-d*d/.34);
+        float attack=(1.0-exp(-age*75.0))*exp(-age*7.5);
+        float rebound=exp(-pow((age-.23)/.10,2.0))*.20;
+        float kick=(attack-rebound)*power;
+        vec3 axis=vec3(uAccentStyle[i].xy,.12);
+        vec3 radial=delta/max(d,.12);
+        float mode=uAccentStyle[i].w;
+        vec3 move=radial*.62+axis*.20;
+        if(mode>.5&&mode<1.5)move=axis*.90+vec3(-delta.y,delta.x,0.0)*.30;
+        if(mode>1.5&&mode<2.5)move=vec3(-delta.y,delta.x,delta.z*.3)*1.6+axis*.22;
+        if(mode>2.5)move=-radial*.65+axis*.16;
+        action+=move*kick*local;
+        float front=exp(-pow((d-age*2.3-.06)/.095,2.0))*exp(-age*5.0);
+        accentLight+=(front*.95+local*attack*.85)*power;
+      }
+      p+=action/(1.0+length(action)*.8);
+      float light=min(2.2,min(1.7,illumination)+accentLight)*uRadiance;
       // Infection twists the living folds, then shears them into displaced slices.
       float hurt=smoothstep(.0,.9,uCorrupt);
       p.xy=rot(hurt*(p.y*2.5+sin(t*.85+p.z*4.0)*.8))*p.xy;
@@ -104,13 +127,45 @@ window.AegisParticles = (() => {
       for(const [name,offset]of [["aSeed",0],["aLight",16]]){const at=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,4,gl.FLOAT,false,32,offset);}
       uniforms=Object.fromEntries(["Time","Dpr","Energy","Pulse","Impact","Corrupt","Hack","Radiance","Bloom","Pointer"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
       uniforms.Waves=gl.getUniformLocation(program,"uWaves[0]");uniforms.Strength=gl.getUniformLocation(program,"uStrength[0]");
+      uniforms.Accents=gl.getUniformLocation(program,"uAccents[0]");uniforms.AccentStyle=gl.getUniformLocation(program,"uAccentStyle[0]");
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);return true;
     }
     if(gl&&!init())gl=null;
     if(gl){off.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;});off.addEventListener("webglcontextrestored",()=>{lost=!init();});}
     addEventListener("pointermove",e=>{if(e.pointerType!=="touch"){tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;}},{passive:true});
     const waves=[],waveData=new Float32Array(32),strengthData=new Float32Array(8);
-    let nextWave=-1,lastWave=-1,lastSurge=0;
+    const accents=[],accentData=new Float32Array(32),accentStyle=new Float32Array(32);
+    let nextWave=-1,lastWave=-1,lastSurge=0,glyphEvents=0;
+    function accent({kind="glyph",word=0,index=0,strength=1,at=performance.now()/1000}={}){
+      const angle=word*2.399963+Math.floor(index/3)*.17;
+      const mode=kind==="end"?3:kind==="start"||kind==="cut"?0:word%3;
+      const power=({glyph:.46,word:1.02,start:1.7,end:1.12,cut:2.05}[kind]||.46)*strength;
+      const x=Math.cos(angle)*.36,y=Math.sin(angle)*.30,z=Math.sin(angle*1.3)*.13;
+      if(accents.length===8)accents.shift();
+      accents.push({x,y,z,born:at,power,mode,dx:Math.cos(angle+.6),dy:Math.sin(angle+.6)});
+      // Word accents send a fast, bright front through nearby grains as they move.
+      if(kind!=="glyph"){
+        if(waves.length===8)waves.shift();
+        waves.push({x,y,z,born:at-.025,power:power*.8,speed:1.65});
+      }
+      target.dataset.glyphEvents=String(++glyphEvents);
+      target.dataset.lastAccent=kind;
+    }
+    function accentAt(x,y,z){
+      let dx=0,dy=0,light=0;
+      for(let j=0;j<8;j++){
+        const i=j*4,age=accentData[i+3],power=accentStyle[i+2],xx=x-accentData[i],yy=y-accentData[i+1],zz=z-accentData[i+2],d=Math.hypot(xx,yy,zz),local=Math.exp(-d*d/.34);
+        const attack=(1-Math.exp(-age*75))*Math.exp(-age*7.5),kick=(attack-.20*Math.exp(-Math.pow((age-.23)/.10,2)))*power*local;
+        const ax=accentStyle[i],ay=accentStyle[i+1],mode=accentStyle[i+3],rx=xx/Math.max(d,.12),ry=yy/Math.max(d,.12);
+        let mx=rx*.62+ax*.20,my=ry*.62+ay*.20;
+        if(mode===1){mx=ax*.90-yy*.30;my=ay*.90+xx*.30;}
+        if(mode===2){mx=-yy*1.6+ax*.22;my=xx*1.6+ay*.22;}
+        if(mode===3){mx=-rx*.65+ax*.16;my=-ry*.65+ay*.16;}
+        dx+=mx*kick;dy+=my*kick;
+        light+=(Math.exp(-Math.pow((d-age*2.3-.06)/.095,2))*Math.exp(-age*5)*.95+local*attack*.85)*power;
+      }
+      const clamp=1+Math.hypot(dx,dy)*.8;return {dx:dx/clamp,dy:dy/clamp,light};
+    }
     function emit(t,power=1){
       if(waves.length===8)waves.shift();
       waves.push({x:(random()-.5)*1.2,y:(random()-.5)*1.0,z:(random()-.5)*.8,born:t,power,speed:.40+random()*.23});
@@ -131,7 +186,9 @@ window.AegisParticles = (() => {
         let xx=Math.cos(a)*r*.9,yy=Math.sin(a)*r*.78;
         xx+=Math.sin(yy*3+t*(.25+data[at+7]*.3)+phase)*.16;
         yy+=Math.sin(xx*4-t*(.22+data[at+5]*.25)+phase*1.7)*.14;
-        const light=waveLight(xx,yy,(data[at+1]-.5)*.6);
+        const action=accentAt(xx,yy,(data[at+1]-.5)*.6);
+        const light=waveLight(xx,yy,(data[at+1]-.5)*.6)+action.light*lightStrength;
+        xx+=action.dx;yy+=action.dy;
         xx+=c*Math.sin(yy*7.5+t*1.7)*.32;yy+=c*Math.sin(xx*5.4-t*.9)*.26;
         xx+=c*c*Math.sin(Math.floor((yy+1.5)*8)*11.1+Math.floor(t*8))*.23;
         yy*=1+c*.35;
@@ -141,7 +198,7 @@ window.AegisParticles = (() => {
         cx.fillRect(x+xx*R,y+yy*R,.6+data[at+6],.6+data[at+6]);
       }cx.restore();
     };
-    return {draw(cx,{x,y,R,t,voice,surge=0,corrupt,hacking=corrupt>0,calm,dpr}){
+    return {accent,resetAccents(){accents.length=0;accentData.fill(0);accentStyle.fill(0);},draw(cx,{x,y,R,t,voice,surge=0,corrupt,hacking=corrupt>0,calm,dpr}){
       const now=performance.now(),elapsed=now-last,dt=Math.min(.05,(elapsed||16)/1000);last=now;
       const e=calm?0:voice;
       impact=calm?0:Math.max(impact*Math.exp(-dt*9),(e-lastVoice)*1.6,surge*.55);lastVoice=e;
@@ -157,6 +214,11 @@ window.AegisParticles = (() => {
       lastSurge=surge;
       waveData.fill(0);strengthData.fill(0);
       waves.forEach((w,i)=>{const age=Math.max(0,waveTime-w.born);waveData.set([w.x,w.y,w.z,age*w.speed],i*4);strengthData[i]=w.power*Math.exp(-age*.48)*Math.min(1,age*5);});
+      accentData.fill(0);accentStyle.fill(0);
+      if(!calm)accents.forEach((a,i)=>{
+        const age=Math.max(0,t-a.born);
+        if(age<.75){accentData.set([a.x,a.y,a.z,age],i*4);accentStyle.set([a.dx,a.dy,a.power,a.mode],i*4);}
+      });
       const radiance=lightStrength;
       target.dataset.lightMotion="local-traveling-waves";
       px+=(tx-px)*.04;py+=(ty-py)*.04;
@@ -170,6 +232,7 @@ window.AegisParticles = (() => {
       for(const [k,v]of Object.entries({Time:calm?4.2:t,Dpr:ratio,Energy:energy,Pulse:pulse,Impact:impact,Corrupt:corrupt,Hack:hacking?1:0,Radiance:radiance}))gl.uniform1f(uniforms[k],v);
       gl.uniform2f(uniforms.Pointer,calm?0:px,calm?0:py);
       gl.uniform4fv(uniforms.Waves,waveData);gl.uniform1fv(uniforms.Strength,strengthData);
+      gl.uniform4fv(uniforms.Accents,accentData);gl.uniform4fv(uniforms.AccentStyle,accentStyle);
       cx.save();cx.globalCompositeOperation="lighter";
       // Only luminous wavefront grains are blurred. The rest of the field stays crisp.
       gl.uniform1f(uniforms.Bloom,1);gl.drawArrays(gl.POINTS,0,count);

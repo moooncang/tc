@@ -261,6 +261,10 @@
         vAlpha*=1.0+selected*uMap*.28;
         if(abs(kind-1.0)<.1)vAlpha*=1.55;
       }
+      // A restrained reconstruction sweep travels over the architecture itself.
+      float scan=exp(-pow((p.y-mod(uTime*.12,1.4))/.055,2.0));
+      vColor=mix(vColor,vec3(.67,.89,1.0),scan*.12*(1.0-uBlast));
+      vAlpha*=1.0+scan*.18;
       gl_PointSize=max(1.0,(.57+pow(seed,12.0)*1.0)*uDpr);
       float depth=-(p.z*.58+p.y*.54-p.x*.27)/2.0;
       depth-=uPass<.5?.0006:uPass>1.5?.001:0.0;
