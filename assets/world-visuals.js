@@ -6,7 +6,7 @@
   const zones = ["citadel", "factory", "carnival", "mile", "zero", "under", "east"];
   let seed = 261103;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const vertices=[],surfaces=[],contours=[];
+  const vertices=[],surfaces=[],contours=[],buildings=[];
   const density=8200;
   const stride=11;
   function solidVertex(list,p,region,shade,kind,seed,normal=[0,1,0],emission=0){list.push(...p,region,shade,seed,kind,emission,...normal);}
@@ -24,6 +24,7 @@
   }
   function panel(corners,region,shade,kind=0,seed=.5,emission=0){triangle(corners[0],corners[1],corners[2],region,shade,kind,seed,emission);triangle(corners[0],corners[2],corners[3],region,shade,kind,seed,emission);}
   function block(x,z,w,d,height,region,kind=0,base=0,weight=1){
+    if(kind===0&&w>.065&&d>.05&&height>.055)buildings.push({x,z,w,d,h:height,base,q:region});
     const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,y=base+height;
     const a=[x0,y,z0],b=[x1,y,z0],c=[x1,y,z1],e=[x0,y,z1],f=[x0,base,z1],g=[x1,base,z1],h=[x1,base,z0],j=[x0,base,z0];
     const seed=.5+.5*Math.sin(x*98.8+z*78.2+height*31);
@@ -74,6 +75,22 @@
     const ring=y=>[[-w/2+c,-d/2],[w/2-c,-d/2],[w/2,-d/2+c],[w/2,d/2-c],[w/2-c,d/2],[-w/2+c,d/2],[-w/2,d/2-c],[-w/2,-d/2+c]].map(([xx,zz])=>[x+xx,y,z+zz]);
     const low=ring(base),top=ring(base+h);
     for(let i=0;i<8;i++){const j=(i+1)%8;panel([low[i],low[j],top[j],top[i]],q,.4+i%2*.2,kind,.4);triangle([x,base+h,z],top[i],top[j],q,.85,kind,.4);edge(top[i],top[j],q,.85,kind);edge(low[i],top[i],q,i%2?.50:.82,kind);}
+  }
+  // These are small physical surfaces: inlays, collars and ribs catch the light
+  // independently of the main shell, without turning every wall into a wire grid.
+  function inlay(a,b,width,q,kind=0,emission=.55){
+    const d=b.map((n,i)=>n-a[i]),length=Math.hypot(...d);
+    if(length<.00001)return;
+    const side=Math.abs(d[1])/length>.8?[width/2,0,0]:[-d[2]/Math.hypot(d[0],d[2])*width/2,0,d[0]/Math.hypot(d[0],d[2])*width/2];
+    panel([a.map((n,i)=>n-side[i]),b.map((n,i)=>n-side[i]),b.map((n,i)=>n+side[i]),a.map((n,i)=>n+side[i])],q,.9,kind,.43,emission);
+  }
+  function collar(x,z,r,y,width,q,kind=0,emission=.4,start=0,sweep=Math.PI*2){
+    const count=Math.max(4,Math.ceil(sweep*10));
+    const at=(a,rr)=>[x+Math.cos(a)*rr,y,z+Math.sin(a)*rr];
+    for(let i=0;i<count;i++){
+      const a=start+sweep*i/count,b=start+sweep*(i+1)/count;
+      panel([at(a,r),at(b,r),at(b,r-width),at(a,r-width)],q,.85,kind,.43,emission);
+    }
   }
   // Low street plates and dense perimeter fabric make the landmarks part of a city.
   for(let q=0;q<4;q++){
@@ -217,6 +234,144 @@
     edge([ax+nx,-.12,az+nz],[bx+nx,-.12,bz+nz],5,.8,4);edge([ax-nx,-.12,az-nz],[bx-nx,-.12,bz-nz],5,.8,4);
   }
   for(const [x,z]of [[-.54,-.2],[.12,.27],[.62,-.42],[-.42,.48]]){block(x,z,.15,.11,.035,5,4,-.14);cylinder(x,z,.035,.05,5,4,-.105,12);}
+
+  // Rooftop setbacks, coping and equipment add scale to the surrounding fabric.
+  for(const b of buildings.slice()){
+    const {x,z,w,d,h,base,q}=b,y=base+h;
+    if(q===6)continue; // Keep the old quarter's pitched roof silhouette.
+    const variant=Math.abs(Math.sin(x*127.1+z*311.7));
+    inlay([x-w*.43,y+.002,z+d*.43],[x+w*.43,y+.002,z+d*.43],.004,q,0,.24);
+    inlay([x-w*.43,y+.002,z-d*.43],[x-w*.43,y+.002,z+d*.43],.004,q,0,.18);
+    if(w<.16&&d<.15){
+      beveled(x-w*.12,z-d*.12,w*.40,d*.36,.013,q,0,y);
+      if(variant>.5){
+        cylinder(x+w*.23,z+d*.15,.008,.018,q,0,y,8);
+        inlay([x+w*.23,y+.018,z+d*.15],[x+w*.23,y+.048,z+d*.15],.0025,q,0,.4);
+      }
+    }
+  }
+  // Citadel: chamfered armored buttresses, an inset portal and a stepped crown.
+  for(const x of [-.60,-.49,-.38]){
+    panel([[x-.015,.06,-.394],[x+.015,.06,-.394],[x+.009,.30,-.398],[x-.009,.30,-.398]],0,.82);
+    panel([[x-.015,.06,-.394],[x-.023,.06,-.37],[x-.013,.30,-.386],[x-.009,.30,-.398]],0,.35);
+    inlay([x,.11,-.392],[x,.275,-.397],.004,0,0,.42);
+  }
+  for(const x of [-.70,-.28])for(const z of [-.61,-.36]){
+    beveled(x,z,.067,.067,.025,0,0,.255);
+    for(const dx of [-.025,.025])beveled(x+dx,z,.014,.055,.021,0,0,.28);
+  }
+  panel([[ -.535,.06,-.319],[-.445,.06,-.319],[-.445,.15,-.319],[-.535,.15,-.319]],0,.16);
+  inlay([-.532,.063,-.316],[-.532,.15,-.316],.005,0,0,.6);
+  inlay([-.532,.15,-.316],[-.448,.15,-.316],.005,0,0,.6);
+  inlay([-.448,.15,-.316],[-.448,.063,-.316],.005,0,0,.6);
+  for(const x of [-.60,-.38])for(let i=0;i<4;i++){
+    const z=-.23+i*.035;
+    beveled(x,z,.022,.018,.012,0);inlay([x-.006,.014,z],[x+.006,.014,z],.005,0,0,.65);
+  }
+  // Factory: illuminated tank rims, cooling fins and two levels of pipework.
+  for(const x of [.31,.49,.68]){
+    collar(x,-.35,.075,.105,.005,1,0,.55);
+    collar(x,-.35,.076,.025,.006,1,0,.18);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,xx=x+Math.cos(a)*.075,zz=-.35+Math.sin(a)*.075;
+      inlay([xx,.025,zz],[xx,.097,zz],.003,1,0,.18);
+    }
+    pipe([x,.12,-.53],[x,.12,-.43],.007,1);
+    pipe([x,.12,-.43],[x,.15,-.43],.007,1);
+  }
+  for(const [x,h]of [[.31,.32],[.48,.43],[.67,.28]]){
+    collar(x,-.68,.028,h+.101,.006,1,0,.75);
+    collar(x,-.68,.030,.22,.004,1,0,.23);
+    inlay([x-.027,.15,-.68],[x-.027,h+.08,-.68],.003,1,0,.3);
+  }
+  for(let i=0;i<7;i++)beveled(.813,-.57+i*.030,.013,.012,.13,1,0,.025);
+  for(let i=0;i<4;i++){
+    const x=.32+i*.105;
+    beveled(x,-.65,.048,.055,.025,1,0,.128);
+    for(let j=0;j<3;j++)inlay([x-.016+j*.016,.155,-.674],[x-.016+j*.016,.155,-.63],.003,1,0,.2);
+  }
+  // Carnival: inner wheel, luminous hubs and segmented canopy seams.
+  for(let i=0;i<48;i++){
+    const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
+    const at=(t,r,z=.317)=>[wheel[0]+Math.cos(t)*r,wheel[1]+Math.sin(t)*r,z];
+    if(i%6!==5)panel([at(a,.176),at(b,.176),at(b,.172),at(a,.172)],2,.9,0,.4,.65);
+    if(i%6===0){
+      inlay(at(a,.035),at(a,.171),.003,2,0,.28);
+      const p=at(a,.195,.347);inlay([p[0]-.012,p[1]-.013,p[2]],[p[0]+.012,p[1]-.013,p[2]],.005,2,0,.8);
+    }
+  }
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,at=(r,y)=>[-.39+Math.cos(a)*r,y,.58+Math.sin(a)*r];
+    for(let j=0;j<canopy.length-1;j++)inlay(at(canopy[j][0]+.002,canopy[j][1]+.001),at(canopy[j+1][0]+.002,canopy[j+1][1]+.001),.0035,2,0,i%2?.18:.46);
+    const p=at(.222,.035);beveled(p[0],p[2],.015,.015,.025,2);
+  }
+  collar(-.39,.58,.207,.047,.005,2,0,.5);
+  // Golden Mile: separated sky terraces and bright, faceted crowns.
+  for(const [x,z,w,h]of [[.27,.38,.12,.29],[.47,.38,.14,.47],[.68,.46,.105,.33]]){
+    for(const f of [.34,.64,.88]){
+      const y=.04+h*f,r=w*.68*(1-f*.24);
+      spire(x,z,r*1.12,.008,3,0,y,1,8);
+      collar(x,z,r*1.08,y+.009,.0035,3,0,.32,.12,Math.PI*1.6);
+    }
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI/2+Math.PI/8,rr=w*.50;
+      inlay([x+Math.cos(a)*rr,h+.045,z+Math.sin(a)*rr],[x+Math.cos(a)*rr*.48,h+.11,z+Math.sin(a)*rr*.48],.004,3,0,.8);
+    }
+  }
+  for(let i=0;i<6;i++){
+    const x=.26+i*.076;
+    beveled(x,.685,.018,.018,.055,3,0,.07);
+    inlay([x,.128,.677],[x,.128,.693],.006,3,0,.65);
+  }
+  // Little East: layered eaves and lantern-like light under the gate.
+  for(const [x,z]of [[.69,.84],[.88,.84],[.69,1.0],[.88,1.0]]){
+    inlay([x-.086,.057,z+.063],[x+.086,.057,z+.063],.003,6,0,.38);
+    for(const dx of [-.047,.047])beveled(x+dx,z+.05,.009,.013,.042,6);
+  }
+  for(const x of [.80,.92]){
+    inlay([x,.16,.95],[x,.135,.95],.002,6,0,.3);
+    spire(x,.95,.011,.021,6,0,.114,.85,6);collar(x,.95,.011,.125,.004,6,0,.8);
+  }
+  // AEGIS: a suspended reactor stack, cutaway rings and articulated blade armor.
+  spire(0,0,.027,.78,4,1,.11,.55,10);
+  for(let k=0;k<3;k++){
+    const a=k*Math.PI*2/3+.28,dx=Math.cos(a),dz=Math.sin(a),tx=-dz,tz=dx;
+    for(let i=0;i<7;i++){
+      const y=.16+i*.098,r=.155-y*.10,w=.031*(1-y*.65);
+      const at=(rr,ww,yy)=>[dx*rr+tx*ww,yy,dz*rr+tz*ww];
+      panel([at(r,-w,y),at(r+.026,-w,y+.013),at(r+.022,w,y+.071),at(r,w,y+.058)],4,.82,1,.23+k*.22,.12);
+      inlay(at(r+.025,-w,y+.016),at(r+.021,w,y+.073),.003,4,1,.65);
+    }
+    inlay([dx*.031,.15,dz*.031],[dx*.021,.87,dz*.021],.006,4,1,.95);
+    inlay([dx*.16,.105,dz*.16],[dx*.235,.01,dz*.235],.007,4,1,.5);
+  }
+  for(const [y,r]of [[.19,.092],[.43,.082],[.67,.066],[.88,.061]]){
+    for(let k=0;k<3;k++)collar(0,0,r,y,.008,4,1,.65,k*Math.PI*2/3+.12,Math.PI*.48);
+  }
+  collar(0,0,.235,.008,.006,4,1,.6,.2,Math.PI*1.65);
+  collar(0,0,.255,.004,.003,4,1,.25,1.0,Math.PI*1.30);
+  // Small light conduits connect the architecture to its street bed.
+  for(let q=0;q<4;q++){
+    const sx=q%2?1:-1,sz=q>1?1:-1;
+    for(let i=0;i<8;i++){
+      const t=.25+i*.084;
+      inlay([sx*t,-.019,sz*.82],[sx*(t+.034),-.019,sz*.82],.005,q,0,.35);
+    }
+    inlay([sx*.82,-.019,sz*.29],[sx*.82,-.019,sz*.72],.003,q,0,.17);
+  }
+  // Underground: paired light rails, ribbed tunnel segments and station collars.
+  for(const route of routes)for(let i=0;i<route.length-1;i++){
+    const [ax,az]=route[i],[bx,bz]=route[i+1],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
+    for(const side of [-1,1])inlay([ax+nx*.011*side,-.118,az+nz*.011*side],[bx+nx*.011*side,-.118,bz+nz*.011*side],.003,5,4,.5);
+    for(let t=.06;t<len-.03;t+=.085){
+      const x=ax+dx*t/len,z=az+dz*t/len;
+      panel([[x-nx*.023,-.12,z-nz*.023],[x+nx*.023,-.12,z+nz*.023],[x+nx*.023,-.108,z+nz*.023],[x-nx*.023,-.108,z-nz*.023]],5,.55,4,.3,.12);
+    }
+  }
+  for(const [x,z]of [[-.54,-.2],[.12,.27],[.62,-.42],[-.42,.48]]){
+    collar(x,z,.039,-.055,.006,5,4,.7);
+    inlay([x-.065,-.102,z+.04],[x+.065,-.102,z+.04],.004,5,4,.4);
+  }
   const data = new Float32Array(vertices), surfaceData = new Float32Array(surfaces), contourData = new Float32Array(contours);
   const surfaceOrder=Array.from({length:surfaceData.length/(stride*3)},(_,i)=>i*stride*3);
   const faceDepth=i=>[0,1,2].reduce((sum,k)=>{const j=i+k*stride;return sum+surfaceData[j+2]*.58+surfaceData[j+1]*.54-surfaceData[j]*.27;},0);
@@ -237,6 +392,7 @@
     varying float vFocus;
     varying vec3 vGlow;
     varying float vRim;
+    varying vec2 vSignal;
     float response(vec4 focus,float age,vec3 p){
       float mask=1.0-smoothstep(focus.w*.62,focus.w,length((p-focus.xyz)*vec3(1.0,.12,1.0)));
       float rise=exp(-pow((p.y-max(0.0,age)*.55)/.15,2.0));
@@ -307,6 +463,7 @@
       vFocus=focus;
       vWorld=p;
       vGlow=mix(tint,vec3(.48,.67,1.0),.28);vRim=rim;
+      vSignal=vec2(beacon,seed);
       if(uPass<.5){
         // Sparse dust belongs to the volume, with only a few luminous suspended grains.
         vColor=mix(tint,vec3(.68,.89,1.0),.28);
@@ -321,7 +478,7 @@
         vColor*=.74+shade*.30;
         vColor=mix(vColor,tint*.66+vec3(.24,.32,.35),beacon*.74);
         vColor+=tint*focus*.26;
-        vAlpha=alpha*(.59+rim*.18)*(1.0-uBlast*.96);
+        vAlpha=alpha*(.59+rim*.18+beacon*.16)*(1.0-uBlast*.96);
         vEmission=.08+beacon*.65+rim*.22+focus*.38;
         if(abs(kind-1.0)<.1){vColor*=1.20;vEmission+=.08;}
         if(p.y<0.0&&kind<3.5){vAlpha*=.35;vColor*=.65;}
@@ -342,7 +499,7 @@
   const fragment = `precision mediump float;
     uniform highp float uPass;uniform float uBloom;uniform highp float uTime;
     varying vec3 vColor;varying float vAlpha;varying float vEmission;varying vec3 vWorld;varying float vFocus;
-    varying vec3 vGlow;varying float vRim;
+    varying vec3 vGlow;varying float vRim;varying vec2 vSignal;
     void main(){
       float a=vAlpha,emission=vEmission;
       vec3 color=vColor;
@@ -361,6 +518,14 @@
         color+=vGlow*vFocus*.13;
         a*=.64+mist*.30+vRim*.10;
         emission+=mist*.12+caustic*.30;
+        // Light travels through recessed inlays; their narrow, brighter surfaces
+        // separate the small architectural parts from the translucent body.
+        float travel=pow(.5+.5*sin(vWorld.y*19.0+(vWorld.x+vWorld.z)*8.0-uTime*1.35+vSignal.y*5.0),6.0);
+        float signal=vSignal.x*(.58+travel*.42);
+        color+=mix(vGlow,vec3(.75,.94,1.0),.30)*signal*.46;
+        emission+=signal*(.35+travel*.45);
+        float lamina=.96+.04*sin(vWorld.y*420.0+vSignal.y*20.0);
+        color*=lamina;
         // Subpixel transmission grain softens the boundary between matter and light.
         float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
         color*=.94+grain*.09;
@@ -455,7 +620,7 @@
         cx.globalAlpha=.62;cx.filter="blur(8px)";cx.drawImage(off,0,0,width,width);
         cx.globalAlpha=.20;cx.filter="blur(22px)";cx.drawImage(off,0,0,width,width);
         cx.globalAlpha=.20;cx.filter="blur(2px)";cx.drawImage(off,0,0,width,width);cx.restore();
-        canvas.dataset.renderer="spectral-hologram";
+        canvas.dataset.renderer="detailed-spectral-hologram";
         fallbackKey="";
       } else {
         // A cached still keeps faces, edges and dust on devices without WebGL.
