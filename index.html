@@ -101,7 +101,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #defeat{filter:none}
 }
 </style>
-<link rel="stylesheet" href="assets/finish.css">
+<link rel="stylesheet" href="assets/finish.css?v=20261203d">
 </head>
 <body>
 <main id="stage" data-stage="idle">
@@ -124,7 +124,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 
-<script src="assets/aegis-particles.js"></script>
+<script src="assets/aegis-particles.js?v=20261203d"></script>
 <script>
 /* ── 설정: 문구·색·시간은 여기서 고친다 ── */
 const 설정 = {
@@ -188,78 +188,6 @@ addEventListener("resize", resize); resize();
 
 /* ── 심볼 ── */
 const particleSigil = window.AegisParticles?.create(cv);
-const HERO = [214, 240, 255], RED = [255, 51, 68];
-const BLOB = [[125, 212, 255], [200, 236, 255], [255, 232, 184], [120, 150, 255], [150, 255, 236]];
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-const ring = (x, y, rx, ry, rot, a0, a1) => { cx.beginPath(); cx.ellipse(x, y, rx, Math.max(ry, .5), rot, a0, a1); cx.stroke(); };
-const TAU = Math.PI * 2;
-
-// 빛무리: 겹쳐 떠도는 빛 덩어리가 서로 더해지며 일렁인다
-function halo(x, y, R, t, c) {
-  cx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 5; i++) {
-    const a = t * (.13 + i * .05) + i * 1.9, rr = R * (.3 + .22 * Math.sin(t * .4 + i * 1.3));
-    const px = x + Math.cos(a) * rr, py = y + Math.sin(a * 1.3) * rr * .8;
-    const rad = R * (1.7 + .55 * Math.sin(t * .6 + i * 2.1)) * (1 + .25 * S.voice + .3 * S.surge);
-    const col = mix(BLOB[i], villain[i % villain.length], c), al = (.13 + .05 * Math.sin(t * .9 + i)) * (1 + S.surge);
-    const g = cx.createRadialGradient(px, py, 0, px, py, rad);
-    g.addColorStop(0, rgba(col, al)); g.addColorStop(.45, rgba(col, al * .35)); g.addColorStop(1, rgba(col, 0));
-    cx.fillStyle = g; cx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
-  }
-}
-
-// J: 고리별 흔들림(-0.5~0.5), K: 고리별 누락. 유령상(ghost)은 색수차용이라 눈동자를 그리지 않는다
-function sigil(x, y, R, t, col, a, J, K, ghost) {
-  const c = k => rgba(col, a * k);
-  cx.shadowBlur = 0;
-  if (!K[0]) {                                   // 눈금 고리
-    const r = R * (1 + J[0] * .25), rot = t * .08 + J[0] * 3;
-    cx.strokeStyle = c(.55);
-    for (let i = 0; i < 72; i++) {
-      const g = rot + i * TAU / 72, long = i % 6 === 0, r0 = r * (long ? .94 : .97);
-      cx.lineWidth = long ? 1.4 : 1;
-      cx.beginPath(); cx.moveTo(x + Math.cos(g) * r0, y + Math.sin(g) * r0); cx.lineTo(x + Math.cos(g) * r, y + Math.sin(g) * r); cx.stroke();
-    }
-  }
-  if (!K[1]) {                                   // 네 조각 고리
-    const r = R * .88 * (1 + J[1] * .3), rot = -t * .15 + J[1] * 4;
-    cx.lineWidth = 1.2; cx.strokeStyle = c(.8);
-    for (let i = 0; i < 4; i++) ring(x, y, r, r, 0, rot + i * TAU / 4 + .12, rot + (i + 1) * TAU / 4 - .12);
-  }
-  if (!K[2]) {                                   // 바깥 호
-    const r = R * 1.1 * (1 + J[2] * .2), p = t * .25 + J[2] * 5, q = -t * .18 + 2.4;
-    cx.lineWidth = R * .035; cx.strokeStyle = c(.5);
-    ring(x, y, r, r, 0, p, p + .9); ring(x, y, r, r, 0, q, q + .45); ring(x, y, r, r, 0, p + 3.6, p + 3.85);
-  }
-  cx.shadowColor = c(.9); cx.shadowBlur = R * .1;
-  for (let i = 0; i < 3; i++) {                  // 축이 다른 세 고리: 자이로처럼 돈다
-    if (K[3 + i]) continue;
-    const ph = t * (.55 + i * .07) + i * TAU / 3 + J[3 + i] * 6, r = R * .72 * (1 + J[3 + i] * .35);
-    cx.lineWidth = 1.6; cx.strokeStyle = c(.35 + .5 * Math.abs(Math.sin(ph)));
-    ring(x, y, r, r * Math.abs(Math.cos(ph)), i * TAU / 6 + t * .1, 0, TAU);
-  }
-  cx.shadowBlur = 0;
-  if (!K[6]) for (let h = 0; h < 2; h++) {        // 맞도는 육각 두 겹
-    const r = R * (h ? .34 : .43) * (1 + J[6] * .4), rot = (h ? -1 : 1) * t * .3 + J[6] * 4;
-    cx.lineWidth = 1; cx.strokeStyle = c(h ? .4 : .7); cx.beginPath();
-    for (let i = 0; i < 6; i++) cx.lineTo(x + Math.cos(rot + i * TAU / 6) * r, y + Math.sin(rot + i * TAU / 6) * r);
-    cx.closePath(); cx.stroke();
-  }
-  if (!K[7]) for (let i = 0; i < 3; i++) {        // 궤도 점
-    const g = t * .9 + i * TAU / 3;
-    cx.fillStyle = c(.9); cx.beginPath(); cx.arc(x + Math.cos(g) * R * .57, y + Math.sin(g) * R * .57, 2, 0, TAU); cx.fill();
-  }
-  const rc = R * (.15 + .02 * Math.sin(t * 2.2) + .06 * S.voice);   // 핵: 말할 때 부푼다
-  const g = cx.createRadialGradient(x, y, 0, x, y, rc * 2.4);
-  g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.25, c(.9)); g.addColorStop(1, c(0));
-  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, rc * 2.4, 0, TAU); cx.fill();
-  if (!ghost) {                                  // 눈동자: 가끔 깜빡인다
-    cx.fillStyle = `rgba(4,6,10,${a * .92})`; cx.beginPath();
-    cx.ellipse(x, y, rc * .2, rc * .72 * (t % 5.3 < .12 ? .15 : 1), 0, 0, TAU); cx.fill();
-  }
-}
-
 /* ── 글자 ── */
 const 깨짐 = "▓▒░█▚▞▙▟#%&@$/\\<>=+*?!01";
 const junk = () => rnd() < .45 ? String.fromCharCode(0xAC00 + rnd() * 11172 | 0) : 깨짐[rnd() * 깨짐.length | 0];
@@ -279,8 +207,9 @@ async function type(text, id, speed = 설정.글자속도) {
   lines.push(L); say.textContent = text;
   if (calm) return wait(900, id);
   for (let i = 1; i <= text.length; i++) {
-    L.shown = i; S.voice = 1;
+    L.shown = i;
     const ch = text[i - 1];
+    S.voice = ch === " " ? .08 : .28 + .72 * Math.sin(i * .73) ** 2;
     await wait(ch === " " ? speed * .4 : speed + (".,".includes(ch) ? 260 : 0), id);
   }
 }
@@ -292,28 +221,14 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   const t = now / 1000 * (calm ? .3 : 1);
   S.lift += (S.liftTo - S.lift) * (1 - Math.exp(-dt * 3.2));
-  S.voice *= Math.exp(-dt * 5); S.blip *= Math.exp(-dt * 9); S.surge *= Math.exp(-dt * 2);
+  S.voice *= Math.exp(-dt * 9); S.blip *= Math.exp(-dt * 9); S.surge *= Math.exp(-dt * 2);
   if (S.stage === "hack") S.corrupt = Math.min(1, (now - S.hackAt) / 설정.침입시간);
   const c = S.corrupt, wild = !calm && S.stage === "hack";
 
   cx.globalCompositeOperation = "source-over"; cx.shadowBlur = 0; cx.clearRect(0, 0, W, H);
   if (S.stage !== "gone") {
     const x = W / 2, y = H * (.46 - .12 * S.lift), R = Math.min(W * .3, H * .2) * (1 - .12 * S.lift);
-    const tt = t + (wild ? c * c * Math.sin(t * 31) * .5 : 0);
-    const J = Array.from({ length: 8 }, () => wild && rnd() < c * .6 ? (rnd() - .5) * c : 0);
-    const K = J.map(() => wild && rnd() < c * .3);
-    const col = wild ? (rnd() < c * 1.4 ? RED : HERO) : mix(HERO, RED, c);
-    const rendered = particleSigil?.draw(cx, {x,y,R,t,voice:S.voice,surge:S.surge,corrupt:c,calm,dpr:DPR});
-    if (!rendered) {
-      halo(x, y, R, t, c);
-      if (wild) {                                  // 색수차
-        const d = c * R * .12 * (.4 + rnd());
-        sigil(x - d, y, R, tt, [255, 40, 60], .7, J, K, true);
-        sigil(x + d, y, R, tt, [40, 255, 230], .5, J, K, true);
-      }
-      cx.globalCompositeOperation = "source-over";
-      sigil(x, y, R, tt, col, wild && rnd() < c * .25 ? .35 : 1, J, K);
-    }
+    particleSigil?.draw(cx, {x,y,R,t,voice:S.voice,surge:S.surge,corrupt:c,calm,dpr:DPR});
     cx.shadowBlur = 0;
     const cuts = calm ? 0 : wild ? c * 9 | 0 : S.blip > .5 ? 1 : 0;   // 화면 조각이 옆으로 밀린다
     for (let i = 0; i < cuts; i++) {

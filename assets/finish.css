@@ -23,32 +23,22 @@ body:has(#nav){background:radial-gradient(ellipse at 100% 28%,#10172138,transpar
 .go button:hover{background:var(--ivory)}
 #ticker{background:linear-gradient(180deg,#11151c90,#080b10);box-shadow:inset 0 1px #ffffff04,inset 0 -1px #000}
 
-/* Drawn territory plans stay inside the existing seven clickable regions. */
-.map [data-zone=citadel],.dia b:nth-child(1){--plan:url("art/citadel.svg")}
-.map [data-zone=factory],.dia b:nth-child(2){--plan:url("art/factory.svg")}
-.map [data-zone=carnival],.dia b:nth-child(3){--plan:url("art/carnival.svg")}
-.map [data-zone=mile],.dia b:nth-child(4){--plan:url("art/mile.svg")}
-.map [data-zone=under]{--plan:url("art/under.svg")}
-.map [data-zone=east]{--plan:url("art/east.svg")}
-.map [data-zone=zero]{--plan:url("art/zero.svg")}
-.map .zone{background-color:color-mix(in srgb,var(--z) 5%,#0b1119);box-shadow:inset 0 0 38px #0005,inset 0 1px #ffffff06}
-.map .zone::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--z);-webkit-mask:var(--plan) center/100% 100% no-repeat;mask:var(--plan) center/100% 100% no-repeat;opacity:.32;transition:opacity .6s,filter .6s}
-.map .zone::before{opacity:.2}
-.map .zone:hover{background-color:color-mix(in srgb,var(--z) 9%,#0b1119)}
-.map .zone[aria-pressed=true]{background-color:color-mix(in srgb,var(--z) 12%,#0b1119);box-shadow:inset 0 0 45px color-mix(in srgb,var(--z) 7%,transparent),0 0 18px color-mix(in srgb,var(--z) 6%,transparent)}
-.map .zone:hover::after,.map .zone[aria-pressed=true]::after{opacity:.62;filter:drop-shadow(0 0 2px color-mix(in srgb,var(--z) 35%,transparent))}
-.map .zl{text-shadow:0 1px 3px #07090d,0 0 14px #07090d,0 0 26px #07090d}
-.map .cw{filter:drop-shadow(0 0 3px #e9e4d83a)}
-.map .zone.zero{background-color:#11151d}
-.map .zone.east{background-color:#11151df7}
-.map .zone.under{background-color:#0a1119}
-.dia b{position:relative;overflow:hidden;box-shadow:inset 0 0 38px #04060a66;background-size:17px 17px}
-.dia b::before{content:"";position:absolute;inset:0;opacity:.13;background:#b4d9ee;-webkit-mask:var(--plan) center/100% 100% no-repeat;mask:var(--plan) center/100% 100% no-repeat;transition:background 1.2s,opacity 1.2s}
-.split .dia b{background-color:color-mix(in srgb,var(--z) 7%,#0b1119);border-color:color-mix(in srgb,var(--z) 65%,transparent)}
-.split .dia b::before{background:var(--z);opacity:.55}
-[data-step="2"] .dia b::before{background:#ff3344;opacity:.7}
-.dia .wall{box-shadow:0 0 12px #e9e4d82e}
-.dia .tower{background:linear-gradient(135deg,#fff,#a9d6ee 50%,#506c83);outline:1px solid #dcf4ff70;outline-offset:5px}
+/* Volumes float in open space; labels remain the original map controls. */
+.dia{display:block;isolation:isolate}
+.world-canvas{position:absolute;inset:-10%;width:120%;height:120%;pointer-events:none}
+.map .world-canvas{inset:0;width:100%;height:100%}
+.map[data-level=under]{transform:none}
+.map[data-level=under] .surface{transform:translateY(-12%);opacity:.17}
+.map .zone,.map .zone:hover,.map .zone[aria-pressed=true]{border:0;background:transparent;box-shadow:none}
+.map .zone::before,.map .zone::after{content:none}
+.map .zone{overflow:visible}
+.map .zl{padding:.45rem .6rem;background:radial-gradient(ellipse,#07090de8 20%,#07090d00 75%);text-shadow:0 1px 4px #07090d,0 0 9px #07090d,0 0 18px #07090d;transition:translate .5s,filter .5s}
+.map .zone:hover .zl,.map .zone[aria-pressed=true] .zl{translate:0 -4px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--z) 40%,transparent))}
+.map .zone:focus-visible{outline:1px solid var(--z);outline-offset:-3px}
+.map .zone.zero{rotate:0deg;width:27%}
+.map .zone.zero .zl{rotate:0deg}
+.map .zone.east{right:-3%;bottom:0;width:32%}
+.map .zone.under{transform:none}
 .tl-rail i.on{box-shadow:0 0 7px #e9e4d829}
 
 /* Portraits retain their source art, crop, proportions and existing transitions. */
@@ -70,11 +60,10 @@ body:has(#nav){background:radial-gradient(ellipse at 100% 28%,#10172138,transpar
 .tab,.levels button,.sort button{background-image:linear-gradient(140deg,#ffffff05,transparent 65%);box-shadow:inset 0 1px #ffffff05}
 .tab[aria-pressed=true],.levels button[aria-pressed=true],.sort button[aria-pressed=true]{box-shadow:inset 0 1px #fff8,0 0 18px #e9e4d80b}
 
-/* The original power rings and bounty bars, with machined-light surfaces. */
-.reach{background:radial-gradient(ellipse at center,#afcfe60b,transparent 64%)}
-.reach i{background:transparent;box-shadow:inset 0 0 0 3px #07090d,inset 0 0 0 4px #e9e4d807}
-.reach i.lit{border-color:#e9e4d85e;background:radial-gradient(ellipse,#e9e4d802 60%,#e9e4d808);box-shadow:0 0 12px #b7daf006,inset 0 0 0 3px #07090d,inset 0 0 0 4px #e9e4d817}
-.reach .tall{text-shadow:0 0 28px #d6f0ff20}
+/* Class intensity expands the granular field around the unchanged glyph. */
+.reach{isolation:isolate}
+.reach canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.reach .tall{text-shadow:0 0 18px #07090d,0 0 5px #07090d,0 0 32px #c5e9ff55}
 .track{box-shadow:inset 0 1px #ffffff05}
 .track i{background:linear-gradient(90deg,color-mix(in srgb,var(--z) 35%,#11151b),var(--z) 85%,color-mix(in srgb,var(--z) 70%,#fff));box-shadow:0 0 12px color-mix(in srgb,var(--z) 10%,transparent)}
 .board .row:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--z) 8%,transparent),transparent)}

@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Gothic+A1:wght@300;500;700&family=Noto+Serif+KR:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/finish.css">
+<link rel="stylesheet" href="assets/site.css?v=20261203d">
+<link rel="stylesheet" href="assets/finish.css?v=20261203d">
 </head>
 <body>
 <!-- 내용은 assets/data.js에서 읽어 assets/site.js가 채운다. 이 파일은 뼈대만 둔다 -->
@@ -37,7 +37,7 @@
   <section id="timeline" aria-label="연표">
     <div class="pin">
       <div class="tl-text" id="tl-text"></div>
-      <div class="dia" aria-hidden="true"><b></b><b></b><b></b><b></b><i class="wall h"></i><i class="wall v"></i><i class="tower"></i></div>
+      <div class="dia" aria-hidden="true"><canvas class="world-canvas"></canvas></div>
       <div class="tl-rail" id="tl-rail" aria-hidden="true"></div>
     </div>
   </section>
@@ -125,6 +125,8 @@
 </dialog>
 
 <script src="assets/data.js"></script>
-<script src="assets/site.js"></script>
+<script src="assets/site.js?v=20261203d"></script>
+<script src="assets/aegis-particles.js?v=20261203d"></script>
+<script src="assets/world-visuals.js?v=20261203d"></script>
 </body>
 </html>

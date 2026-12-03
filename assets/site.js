@@ -114,7 +114,7 @@ function timeline() {
 function city() {
   const map = $("#map"), dos = $("#dossier");
   const zone = (z, cls = "") => `<button type="button" class="zone ${cls}" data-zone="${z.id}" data-cur="OPEN" aria-pressed="false" style="--z:${z.색}"><span class="zl"><b>${z.영문}</b><small>${z.이름}</small></span></button>`;
-  map.innerHTML = `<div class="layer surface">${["citadel", "factory", "carnival", "mile"].map(id => zone(land[id])).join("")}<i class="cw h"></i><i class="cw v"></i>${zone(land.zero, "zero")}${zone(land.east, "east")}</div>${zone(land.under, "layer under")}`;
+  map.innerHTML = `<canvas class="world-canvas" aria-hidden="true"></canvas><div class="layer surface">${["citadel", "factory", "carnival", "mile"].map(id => zone(land[id])).join("")}${zone(land.zero, "zero")}${zone(land.east, "east")}</div>${zone(land.under, "layer under")}`;
   let cur = "";
   function select(id) {
     const z = land[id]; cur = id;
@@ -254,7 +254,7 @@ function power() {
   });
 
   const sc = $("#scale"), G = D.등급;
-  sc.innerHTML = `<div class="reach">${G.map((_, i) => `<i style="--k:${i + 1}"></i>`).join("")}<b class="tall"></b></div>
+  sc.innerHTML = `<div class="reach"><canvas aria-hidden="true"></canvas><b class="tall"></b></div>
     <input type="range" min="0" max="${G.length - 1}" step="1" aria-label="등급">
     <div class="ticks">${G.map((g, i) => `<button type="button" data-g="${i}" aria-label="${g.이름}">${g.기호}</button>`).join("")}</div>
     <div class="now" aria-live="polite"></div><p class="foot">${D.등급주석}</p>`;
@@ -262,7 +262,7 @@ function power() {
   function setG(i) {               // 등급을 올리면 힘이 미치는 범위가 한 겹씩 넓어진다
     const g = G[i], m = D.인물.filter(c => c.등급 === g.기호);
     range.value = i; range.setAttribute("aria-valuetext", g.이름);
-    $$(".reach i", sc).forEach((el, k) => el.classList.toggle("lit", k <= i));
+    $(".reach", sc).dataset.rank = i;
     mark.textContent = g.기호; mark.classList.remove("flip"); void mark.offsetWidth; mark.classList.add("flip");
     press($$(".ticks button", sc), x => +x.dataset.g === i);
     $(".now", sc).innerHTML = `<h4>${g.영문}<small>${g.이름} · ${g.범위}</small></h4><p>${g.글}</p><div class="people">${m.map(c => chip(c)).join("") || "<span>등록 인물 가운데는 없다.</span>"}</div>`;
