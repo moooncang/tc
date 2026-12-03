@@ -30,15 +30,7 @@
     panel([a,b,c,e],region,.9*weight,kind,seed);panel([e,c,g,f],region,.48*weight,kind,seed);
     panel([a,e,f,j],region,.65*weight,kind,seed);panel([b,h,g,c],region,.3*weight,kind,seed);panel([a,j,h,b],region,.3*weight,kind,seed);
     for(const [p,q]of [[a,b],[b,c],[c,e],[e,a],[e,f],[c,g],[b,h],[a,j]])edge(p,q,region,.75*weight,kind,seed);
-    // Facade joints and narrow lit windows give each volume an architectural scale.
-    if(height>.065&&w>.065&&kind===0){
-      for(let yy=base+.028;yy<y-.012;yy+=.033){
-        edge([x0,yy,z1+.001],[x1,yy,z1+.001],region,.38*weight,kind,seed);
-        for(let xx=x0+.014;xx<x1-.01;xx+=.028)if(random()>.24)
-          panel([[xx,yy,z1+.002],[xx+.012,yy,z1+.002],[xx+.012,yy+.010,z1+.002],[xx,yy+.010,z1+.002]],region,.95*weight,kind,.98,1);
-      }
-      for(let zz=z0+.022;zz<z1;zz+=.035)edge([x0-.001,base,zz],[x0-.001,y,zz],region,.32*weight,kind,seed);
-    }
+    // The projected architecture has uninterrupted planes, not literal window grids.
   }
   function cylinder(x,z,r,h,region,kind=0,base=0,segments=20){
     const top=[x,base+h,z];
@@ -156,7 +148,7 @@
   for(let i=0;i<40;i++){
     const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
     const at=(t,r)=>[wheel[0]+Math.cos(t)*r,wheel[1]+Math.sin(t)*r,wheel[2]];
-    panel([at(a,radius),at(b,radius),at(b,radius-.014),at(a,radius-.014)],2,.9);
+    panel([at(a,radius),at(b,radius),at(b,radius-.014),at(a,radius-.014)],2,.9,0,.5,.30);
     if(i%5===0){const p=at(a,radius);edge(wheel,p,2,.8);block(p[0],p[2],.042,.045,.034,2,0,p[1]-.035);}
   }
   panel([[-.80,0,.32],[-.70,.24,.32],[-.682,.24,.32],[-.775,0,.32]],2,.6);
@@ -243,6 +235,8 @@
     varying float vEmission;
     varying vec3 vWorld;
     varying float vFocus;
+    varying vec3 vGlow;
+    varying float vRim;
     float response(vec4 focus,float age,vec3 p){
       float mask=1.0-smoothstep(focus.w*.62,focus.w,length((p-focus.xyz)*vec3(1.0,.12,1.0)));
       float rise=exp(-pow((p.y-max(0.0,age)*.55)/.15,2.0));
@@ -284,6 +278,11 @@
       }
       if(kind>3.5){alpha*=uUnder;p.y+=sin(uTime*.5+seed*50.0)*.008;}
       else {alpha*=1.0-uUnder*.86;p.y+=uUnder*.38;}
+      if(uPass<.5&&kind<2.5){
+        float release=step(.965,seed),cycle=fract(uTime*(.055+seed*.035)+seed*17.0);
+        p+=release*vec3(sin(seed*98.0+uTime*.31)*.018,cycle*.12,cos(seed*53.0+uTime*.24)*.018);
+        alpha*=mix(1.0,sin(cycle*3.14159)*.85,release);
+      }
       p.x+=uTilt.x*p.y*.22;
       p.z+=uTilt.y*p.y*.15;
       float xx=p.x*.84+p.z*.40;
@@ -307,27 +306,29 @@
       focus*=1.0-step(2.5,kind)*step(kind,3.5);
       vFocus=focus;
       vWorld=p;
+      vGlow=mix(tint,vec3(.48,.67,1.0),.28);vRim=rim;
       if(uPass<.5){
         // Sparse dust belongs to the volume, with only a few luminous suspended grains.
         vColor=mix(tint,vec3(.68,.89,1.0),.28);
-        vAlpha=alpha*uExposure*(.025+shade*.075+pow(seed,30.0)*.12)*(1.0+focus*2.0);
+        float glint=.35+.65*pow(.5+.5*sin(uTime*(.6+seed)+seed*80.0),4.0);
+        vAlpha=alpha*uExposure*(.04+shade*.12+pow(seed,24.0)*.24)*glint*(1.0+focus*2.0);
         if(abs(kind-3.0)<.1)vAlpha*=2.0;
         vEmission=.25+focus*.5;
       }else if(uPass<1.5){
-        // Lit, nearly opaque surfaces preserve foreground/background separation.
-        vColor=tint*(.20+diffuse*.84)*heightLight;
-        vColor+=vec3(.15,.27,.34)*specular+ tint*rim*.18;
+        // Semi-transparent volumes hold a darker body beneath the moving internal light.
+        vColor=tint*(.16+diffuse*.70)*heightLight;
+        vColor+=vec3(.15,.27,.34)*specular+ tint*rim*.24;
         vColor*=.74+shade*.30;
         vColor=mix(vColor,tint*.66+vec3(.24,.32,.35),beacon*.74);
-        vColor+=tint*focus*.38;
-        vAlpha=alpha*(.74+rim*.12)*(1.0-uBlast*.96);
-        vEmission=.025+beacon*.65+rim*.08+focus*.48;
+        vColor+=tint*focus*.26;
+        vAlpha=alpha*(.59+rim*.18)*(1.0-uBlast*.96);
+        vEmission=.08+beacon*.65+rim*.22+focus*.38;
         if(abs(kind-1.0)<.1){vColor*=1.20;vEmission+=.08;}
         if(p.y<0.0&&kind<3.5){vAlpha*=.35;vColor*=.65;}
       }else{
         // Only bright architectural accents emit; floor joints no longer form a wire cage.
         vColor=mix(tint,vec3(.60,.85,1.0),.24);
-        vAlpha=alpha*(.009+.19*pow(shade,4.0))*(1.0-uBlast*.96);
+        vAlpha=alpha*(.006+.12*pow(shade,5.0))*(1.0-uBlast*.96);
         vAlpha*=1.0+focus*.65;
         vEmission=.10*pow(shade,6.0)+focus*.35;
         if(abs(kind-1.0)<.1)vAlpha*=1.3;
@@ -341,20 +342,49 @@
   const fragment = `precision mediump float;
     uniform highp float uPass;uniform float uBloom;uniform highp float uTime;
     varying vec3 vColor;varying float vAlpha;varying float vEmission;varying vec3 vWorld;varying float vFocus;
+    varying vec3 vGlow;varying float vRim;
     void main(){
-      float sheen=exp(-pow((vWorld.y-mod(uTime*.10,1.5))/.065,2.0));
-      float a=vAlpha*mix(1.0,vEmission+sheen*.12,uBloom);
+      float a=vAlpha,emission=vEmission;
       vec3 color=vColor;
       if(uPass<.5){float d=length(gl_PointCoord-.5)*2.0;a*=1.0-smoothstep(.1,1.0,d);}
       else if(uPass<1.5){
-        // Fine transmission texture stays within the lit planes, never over the page.
+        // Intersecting slow currents read as light suspended inside glass, not surface markings.
+        vec3 p=vWorld*vec3(6.0,4.0,6.0);
+        float first=sin(dot(p,vec3(1.1,2.3,.7))+sin(p.z*1.8-uTime*.15)*.8-uTime*.25);
+        float second=sin(dot(p,vec3(-1.8,1.2,1.4))+sin(p.x*1.7+uTime*.11)*.9+uTime*.18);
+        float current=first*.58+second*.42;
+        float mist=smoothstep(-.65,.9,current);
+        float caustic=pow(1.0-abs(current),9.0);
+        float depth=.5+.5*sin(dot(p,vec3(.6,1.8,-.9))+uTime*.14);
+        vec3 pearl=mix(vGlow,vec3(.50,.43,.90),depth*.27);
+        color+=pearl*(mist*.24+caustic*.22+vRim*.16);
+        color+=vGlow*vFocus*.13;
+        a*=.64+mist*.30+vRim*.10;
+        emission+=mist*.12+caustic*.30;
+        // Subpixel transmission grain softens the boundary between matter and light.
         float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
-        float film=.97+.03*sin(vWorld.y*540.0);
-        color*=film*(.97+grain*.06);
-        color+=vec3(.045,.09,.12)*vFocus+vec3(.06,.14,.19)*sheen;
+        color*=.94+grain*.09;
       }
-      if(a<.006)discard;gl_FragColor=vec4(color,a);
+      a*=mix(1.0,emission,uBloom);
+      if(a<.005)discard;gl_FragColor=vec4(color,a);
     }`;
+
+  function atmosphere(cx,width,time,state){
+    const colors=[[159,111,185],[91,184,187],[153,111,207],[152,159,187],[86,171,239]];
+    const centers=[[-.49,.12,-.50],[.51,.13,-.51],[-.53,.12,.58],[.48,.15,.50],[0,.40,0]];
+    cx.save();cx.globalCompositeOperation='lighter';
+    centers.forEach(([x,y,z],i)=>{
+      if(i===4&&state.Tower<.01)return;
+      if(i<4){x+=Math.sign(x)*state.Split*.065;z+=Math.sign(z)*state.Split*.065;}
+      const px=(.5+(x*.84+z*.40)/2.54)*width,py=(.5+(z*.58-x*.27-y*.96+.23)/2.54)*width;
+      const base=colors[i],color=base.map((n,k)=>Math.round(n*(1-state.Blast)+[184,33,72][k]*state.Blast));
+      const r=width*(i===4?.13:.15),alpha=(.13+.025*Math.sin(time*.3+i*1.8))*(1-state.Under*.8);
+      cx.save();cx.translate(px,py);cx.scale(1,i===4?1.6:.75);
+      const g=cx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,`rgba(${color},${alpha})`);g.addColorStop(.4,`rgba(${color},${alpha*.42})`);g.addColorStop(1,`rgba(${color},0)`);
+      cx.fillStyle=g;cx.fillRect(-r,-r,r*2,r*2);cx.restore();
+    });
+    cx.restore();
+  }
 
   function cityRenderer(canvas, isMap) {
     const cx = canvas.getContext("2d"), off = document.createElement("canvas");
@@ -400,6 +430,7 @@
       const key=`${step}-${under}-${selected}-${n}`;
       if((!gl||lost)&&fallbackKey===key)return;
       cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,width,width);
+      atmosphere(cx,width,time,state);
       if(gl&&!lost){
         gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
         if(state.Under>.2||state.Blast>.05)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);
@@ -424,7 +455,7 @@
         cx.globalAlpha=.62;cx.filter="blur(8px)";cx.drawImage(off,0,0,width,width);
         cx.globalAlpha=.20;cx.filter="blur(22px)";cx.drawImage(off,0,0,width,width);
         cx.globalAlpha=.20;cx.filter="blur(2px)";cx.drawImage(off,0,0,width,width);cx.restore();
-        canvas.dataset.renderer="lit-hologram";
+        canvas.dataset.renderer="spectral-hologram";
         fallbackKey="";
       } else {
         // A cached still keeps faces, edges and dust on devices without WebGL.
@@ -451,7 +482,7 @@
         if(step!==2){
           for(const i of surfaceOrder){
             if(!visible(surfaceData,i))continue;
-            cx.fillStyle=paint(surfaceData,i,.68+surfaceData[i+4]*.12,true);cx.beginPath();
+            cx.fillStyle=paint(surfaceData,i,.42+surfaceData[i+4]*.15,true);cx.beginPath();
             for(let j=0;j<3;j++){const p=project(surfaceData,i+j*stride);if(j)cx.lineTo(...p);else cx.moveTo(...p);}cx.closePath();cx.fill();
           }
           cx.lineWidth=.65;

@@ -71,8 +71,9 @@
       face([bb,b0,c0,c],.47);face([d,c,c0,d0],.74);face([a,bb,c,d],1.0);
       if(shock>.10){path([a,bb,c,d]);ctx.fillStyle=rgba(color,shock*.33);ctx.shadowBlur=9;ctx.shadowColor=rgba(color,.7);ctx.fill();ctx.shadowBlur=0;}
       if(inside>.2){
-        ctx.fillStyle=rgba(color,.30+inside*.40);
-        for(let y=.022;y<height-.012;y+=.028){const p=project(b.x-.012,y,b.z+b.d/2);ctx.fillRect(p[0],p[1],Math.max(1.1,w*.004),1);}
+        const wash=ctx.createLinearGradient(d[0],d[1],d0[0],d0[1]);
+        wash.addColorStop(0,rgba(color,0));wash.addColorStop(.55,rgba(color,inside*.12));wash.addColorStop(1,rgba(color,inside*.03));
+        path([d,c,c0,d0]);ctx.fillStyle=wash;ctx.fill();
       }
     }
     // Light rises through the insignia. Higher ranks have a wider and denser field.
