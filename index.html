@@ -101,7 +101,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #defeat{filter:none}
 }
 </style>
-<link rel="stylesheet" href="assets/finish.css?v=20261203d">
+<link rel="stylesheet" href="assets/finish.css?v=20261204c">
 </head>
 <body>
 <main id="stage" data-stage="idle">
@@ -124,7 +124,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 
-<script src="assets/aegis-particles.js?v=20261203d"></script>
+<script src="assets/aegis-particles.js?v=20261204c"></script>
 <script>
 /* ── 설정: 문구·색·시간은 여기서 고친다 ── */
 const 설정 = {
@@ -228,7 +228,7 @@ function frame(now) {
   cx.globalCompositeOperation = "source-over"; cx.shadowBlur = 0; cx.clearRect(0, 0, W, H);
   if (S.stage !== "gone") {
     const x = W / 2, y = H * (.46 - .12 * S.lift), R = Math.min(W * .3, H * .2) * (1 - .12 * S.lift);
-    particleSigil?.draw(cx, {x,y,R,t,voice:S.voice,surge:S.surge,corrupt:c,calm,dpr:DPR});
+    particleSigil?.draw(cx, {x,y,R,t,voice:S.voice,surge:S.surge,corrupt:c,hacking:S.stage === "hack",calm,dpr:DPR});
     cx.shadowBlur = 0;
     const cuts = calm ? 0 : wild ? c * 9 | 0 : S.blip > .5 ? 1 : 0;   // 화면 조각이 옆으로 밀린다
     for (let i = 0; i < cuts; i++) {
