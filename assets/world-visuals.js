@@ -498,6 +498,7 @@
     }`;
   const fragment = `precision mediump float;
     uniform highp float uPass;uniform float uBloom;uniform highp float uTime;
+    uniform vec4 uBlueprint;
     varying vec3 vColor;varying float vAlpha;varying float vEmission;varying vec3 vWorld;varying float vFocus;
     varying vec3 vGlow;varying float vRim;varying vec2 vSignal;
     void main(){
@@ -526,6 +527,10 @@
         emission+=signal*(.35+travel*.45);
         float lamina=.96+.04*sin(vWorld.y*420.0+vSignal.y*20.0);
         color*=lamina;
+        float survey=1.0-smoothstep(uBlueprint.z*.65,uBlueprint.z,length(vWorld.xz-uBlueprint.xy));
+        float section=(1.0-smoothstep(.0025,.012,abs(vWorld.y-uBlueprint.w)))*survey;
+        color+=vec3(.37,.78,1.0)*section*.72;
+        emission+=section*.65;a*=1.0+section*.12;
         // Subpixel transmission grain softens the boundary between matter and light.
         float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
         color*=.94+grain*.09;
@@ -551,6 +556,126 @@
     cx.restore();
   }
 
+  // Survey graphics share the city's projection and active subject. The ground
+  // drawing sits behind the volumes; dimensions and section cuts sit above them.
+  const surveys=[
+    {x:-.49,z:-.49,w:.49,d:.34,h:.435,q:0},
+    {x:.51,z:-.51,w:.58,d:.49,h:.53,q:1},
+    {x:-.55,z:.53,w:.64,d:.65,h:.44,q:2},
+    {x:.48,z:.53,w:.54,d:.39,h:.62,q:3},
+    {x:0,z:0,w:.38,d:.34,h:1.24,q:4},
+    {x:.12,z:.27,w:.18,d:.14,h:.085,q:5},
+    {x:.83,z:.91,w:.42,d:.30,h:.27,q:6},
+    {x:0,z:0,w:1.80,d:.055,h:.045,q:7},
+  ];
+  function blueprint(cx,width,time,state,tilt,selected,step,isMap,cueAge){
+    const small=width<380,q=state.Under>.5?5:isMap?Math.max(0,selected):step===1||step===2?4:step===3?7:0;
+    const subject=surveys[q],scale=width/520;
+    const fade=(1-state.Blast*.98)*(q===4?state.Tower:1),ink=q===5?'255,172,103':'124,204,239';
+    const transform=(x,y,z,region=q)=>{
+      if(region===4)y*=state.Tower*(1-state.Ruin*.22);
+      else if(region!==5&&region!==7){x+=Math.sign(x)*state.Split*.065;z+=Math.sign(z)*state.Split*.065;y+=state.Split*Math.sin(time*.34+region*1.7)*.009;}
+      if(region!==5)y+=state.Under*.38;
+      return [x+tilt.x*y*.22,y,z+tilt.y*y*.15];
+    };
+    const project=([x,y,z])=>[(.5+(x*.84+z*.40)/2.54)*width,(.5+(z*.58-x*.27-y*.96+.23)/2.54)*width];
+    const at=(x,y,z,region=q)=>project(transform(x,y,z,region));
+    const base=q===5?-.14:.008,phase=reduce.matches?.46:(time*.10+q*.17)%1;
+    const scanY=base+subject.h*(.12+phase*.76),center=transform(subject.x,scanY,subject.z);
+    const stroke=(points,alpha=.3,lineWidth=.65,dash=[])=>{
+      cx.strokeStyle=`rgba(${ink},${alpha*fade})`;cx.lineWidth=lineWidth;cx.setLineDash(dash);
+      cx.beginPath();points.forEach((p,i)=>i?cx.lineTo(...p):cx.moveTo(...p));cx.stroke();cx.setLineDash([]);
+    };
+    const label=(text,p,alpha=.65,align='center')=>{
+      cx.font=`500 ${Math.max(8,Math.min(10,width*.019))}px ui-monospace,monospace`;cx.textAlign=align;cx.textBaseline='middle';
+      const tw=cx.measureText(text).width;
+      p=[Math.max(align==='left'?4:align==='right'?tw+4:tw/2+4,Math.min(width-(align==='left'?tw+4:align==='right'?4:tw/2+4),p[0])),Math.max(7,Math.min(width-7,p[1]))];
+      const xx=align==='left'?p[0]-3:align==='right'?p[0]-tw-3:p[0]-tw/2-3;
+      cx.fillStyle=`rgba(4,12,20,${.83*fade})`;cx.fillRect(xx,p[1]-6,tw+6,12);
+      cx.fillStyle=`rgba(${ink},${alpha*fade})`;cx.fillText(text,...p);
+    };
+    const tick=(p,alpha=.65)=>stroke([[p[0]-2.3,p[1]+3],[p[0]+2.3,p[1]-3]],alpha,.8);
+    const diamond=(p,alpha=.7)=>stroke([[p[0],p[1]-2.5],[p[0]+2.5,p[1]],[p[0],p[1]+2.5],[p[0]-2.5,p[1]],[p[0],p[1]-2.5]],alpha,.7);
+    const {x,z,w,d,h}=subject,x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2;
+    const corners=y=>[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]].map(p=>at(...p));
+    return {
+      scan:[center[0],center[2],Math.hypot(w,d)*.65,center[1]],
+      base(){
+        cx.save();
+        // The survey bed is local to the city. Major axes and minor subdivisions
+        // have different line weights; architecture occludes them naturally.
+        const extent=1.04,ground=-.077,grid=p=>project([p[0],ground,p[1]]);
+        for(let i=0;i<=16;i++){
+          const t=-extent+i*extent/8,major=i%4===0;
+          stroke([grid([t,-extent]),grid([t,extent])],major?.15:.05,major?.7:.45);
+          stroke([grid([-extent,t]),grid([extent,t])],major?.15:.05,major?.7:.45);
+        }
+        const border=[[-extent,-extent],[extent,-extent],[extent,extent],[-extent,extent]];
+        stroke([...border,border[0]].map(grid),.23,.75,[3,5]);
+        for(const [xx,zz]of border){
+          stroke([grid([xx-Math.sign(xx)*.10,zz]),grid([xx,zz]),grid([xx,zz-Math.sign(zz)*.10])],.55,.9);
+        }
+        if(!small)for(let i=0;i<8;i++){
+          const t=-extent+(i+.5)*extent/4;
+          if(isMap||i<4)label('ABCDEFGH'[i],grid([t,extent+.035]),.45);
+          label(String(i+1),grid([-extent-.045,t]),.45);
+        }
+        for(const b of surveys.filter(s=>s.q<4||s.q===6)){
+          const points=[[b.x-b.w/2,base,b.z-b.d/2],[b.x+b.w/2,base,b.z-b.d/2],[b.x+b.w/2,base,b.z+b.d/2],[b.x-b.w/2,base,b.z+b.d/2]].map(p=>at(...p,b.q));
+          stroke([...points,points[0]],b.q===q?.48:.12,b.q===q?.85:.55,[3,3]);
+        }
+        cx.restore();
+      },
+      details(){
+        cx.save();
+        const opacity=.45+Math.exp(-cueAge*.65)*.35,foot=corners(base),top=corners(base+h);
+        // Short corner witnesses imply the surveyed envelope without boxing the
+        // city in a cage. Hidden elevation lines use fine, interrupted strokes.
+        for(let i=0;i<4;i++){
+          const a=foot[i],b=top[i],dx=b[0]-a[0],dy=b[1]-a[1];
+          stroke([a,[a[0]+dx*.14,a[1]+dy*.14]],.35,.65);
+          stroke([[b[0]-dx*.08,b[1]-dy*.08],b],.35,.65);
+        }
+        stroke([top[0],top[1],top[2]],.18,.55,[2,4]);
+        // Extension lines and ticks indicate width and height without inventing
+        // story-world measurements. A–A identifies the moving section plane.
+        const inward=q===6,dimZ=inward?z0-.075:z1+.075;
+        const a=at(x0,base,dimZ),b=at(x1,base,dimZ);
+        stroke([foot[inward?0:3],at(x0,base,dimZ+(inward?-.025:.025))],.24,.55);stroke([foot[inward?1:2],at(x1,base,dimZ+(inward?-.025:.025))],.24,.55);
+        stroke([a,b],.52,.75);tick(a);tick(b);
+        if(!small)label('PLAN',[a[0]+(b[0]-a[0])*.5,a[1]+(b[1]-a[1])*.5],.58);
+        const dimX=inward?x0-.085:x1+.085,lower=at(dimX,base,z0),upper=at(dimX,base+h,z0);
+        stroke([at(inward?x0:x1,base,z0),at(dimX+(inward?-.03:.03),base,z0)],.27,.55);
+        stroke([top[inward?0:1],at(dimX+(inward?-.03:.03),base+h,z0)],.27,.55);
+        stroke([lower,upper],.5,.7);tick(lower);tick(upper);
+        for(let i=1;h>.1&&i<8;i++){
+          const p=[lower[0]+(upper[0]-lower[0])*i/8,lower[1]+(upper[1]-lower[1])*i/8];
+          stroke([[p[0]-2,p[1]],[p[0]+2,p[1]]],i%2?.25:.44,.6);
+        }
+        const section=corners(scanY);
+        cx.beginPath();section.forEach((p,i)=>i?cx.lineTo(...p):cx.moveTo(...p));cx.closePath();
+        cx.fillStyle=`rgba(${ink},${.018*fade})`;cx.fill();
+        stroke([...section,section[0]],opacity,.75,[6,3]);
+        for(const p of [section[0],section[2]])diamond(p,.74);
+        // A narrow scan edge and its section marker stay attached to the volume.
+        const marker=section[inward?3:2],direction=inward?-1:1,end=[marker[0]+direction*Math.min(24,18*scale),marker[1]-8];
+        stroke([marker,end,[end[0]+direction*10,end[1]]],.48,.65);
+        label('A—A',[end[0]+direction*13,end[1]],.78,inward?'right':'left');
+        if(!small){
+          const p=at(x0,base+h*.46,z1);
+          const end=[p[0]-22,p[1]-12];stroke([p,end,[end[0]-16,end[1]]],.28,.6);
+          diamond(p,.48);label(q===4?'AEGIS':q===7?'CROSSWALL':'SECTION',[end[0]-19,end[1]],.56,'right');
+          // A small hatched cut surface, clipped to the active section only.
+          cx.save();cx.beginPath();section.forEach((p,i)=>i?cx.lineTo(...p):cx.moveTo(...p));cx.closePath();cx.clip();
+          const minX=Math.min(...section.map(p=>p[0])),maxX=Math.max(...section.map(p=>p[0])),minY=Math.min(...section.map(p=>p[1])),maxY=Math.max(...section.map(p=>p[1]));
+          for(let xx=minX-(maxY-minY);xx<maxX;xx+=8)stroke([[xx,minY],[xx+maxY-minY,maxY]],.09,.45);
+          cx.restore();
+        }
+        cx.restore();
+      },
+    };
+  }
+
   function cityRenderer(canvas, isMap) {
     const cx = canvas.getContext("2d"), off = document.createElement("canvas");
     let gl; try { gl = off.getContext("webgl", { alpha:true, antialias:true, powerPreference:"low-power" }); } catch {}
@@ -569,7 +694,7 @@
       buffers=[data,surfaceData,contourData].map(array=>{const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);return buffer;});
       attributes=["aPosition","aMaterial","aNormal"].map(name=>gl.getAttribLocation(program,name));
       attributes.forEach(loc=>gl.enableVertexAttribArray(loc));
-      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass","Bloom","FocusA","FocusB","CueAge","MapAge"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
+      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass","Bloom","FocusA","FocusB","CueAge","MapAge","Blueprint"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
       gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
       return true;
@@ -584,7 +709,7 @@
     return (time,dt,source,tilt) => {
       const step=isMap?4:Number(source.dataset.step||0), under=isMap&&source.dataset.level==="under";
       const targets={Split:step>=3?1:0,Tower:step>0?1:0,Ruin:step>=3?1:0,Blast:step===2?1:0,Under:under?1:0};
-      for(const k in state)state[k]+= (targets[k]-state[k])*(reduce.matches?1:1-Math.exp(-dt*3));
+      for(const k in state)state[k]+= (targets[k]-state[k])*((reduce.matches||!gl||lost)?1:1-Math.exp(-dt*3));
       const width=canvas.clientWidth, dpr=Math.min(devicePixelRatio||1,compact?1.5:2), n=Math.round(width*dpr);
       if(!n)return;
       if(size!==n){size=n;canvas.width=canvas.height=off.width=off.height=n;if(gl)gl.viewport(0,0,n,n);}
@@ -596,12 +721,15 @@
       if((!gl||lost)&&fallbackKey===key)return;
       cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,width,width);
       atmosphere(cx,width,time,state);
+      const survey=blueprint(cx,width,time,state,tilt,selected,step,isMap,reduce.matches?10:isMap?time-mapAt:cueAge);
+      survey.base();
       if(gl&&!lost){
         gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
         if(state.Under>.2||state.Blast>.05)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);
         for(const [k,v]of Object.entries({...state,Time:time,Dpr:dpr,Selected:selected,Hovered:isMap?zones.indexOf(source.dataset.hover):-1,Map:isMap?1:0,Exposure:Math.min(1,Math.pow(width/520,1.5))}))gl.uniform1f(uniforms[k],v);
         gl.uniform2f(uniforms.Tilt,tilt.x,tilt.y);
         gl.uniform4fv(uniforms.FocusA,focus[0]);gl.uniform4fv(uniforms.FocusB,focus[1]);
+        gl.uniform4fv(uniforms.Blueprint,survey.scan);
         gl.uniform1f(uniforms.CueAge,cueAge);gl.uniform1f(uniforms.MapAge,reduce.matches?10:time-mapAt);
         function render(bloom){
           gl.uniform1f(uniforms.Bloom,bloom);
@@ -620,7 +748,7 @@
         cx.globalAlpha=.62;cx.filter="blur(8px)";cx.drawImage(off,0,0,width,width);
         cx.globalAlpha=.20;cx.filter="blur(22px)";cx.drawImage(off,0,0,width,width);
         cx.globalAlpha=.20;cx.filter="blur(2px)";cx.drawImage(off,0,0,width,width);cx.restore();
-        canvas.dataset.renderer="detailed-spectral-hologram";
+        canvas.dataset.renderer="blueprint-hologram";
         fallbackKey="";
       } else {
         // A cached still keeps faces, edges and dust on devices without WebGL.
@@ -662,6 +790,7 @@
         }
         cx.globalAlpha=1;canvas.dataset.renderer="canvas-hologram";fallbackKey=key;
       }
+      survey.details();
     };
   }
 
