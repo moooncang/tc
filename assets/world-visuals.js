@@ -6,98 +6,128 @@
   const zones = ["citadel", "factory", "carnival", "mile", "zero", "under", "east"];
   let seed = 261103;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const vertices = [], surfaces = [], contours = [];
-  function solidVertex(list, p, region, shade, kind, seed) { list.push(...p,region,shade,seed,kind,1); }
-  function face(corners, region, shade, kind, seed) {
-    for(const i of [0,1,2,0,2,3])solidVertex(surfaces,corners[i],region,shade,kind,seed);
-  }
-  function edge(a,b,region,shade,kind,seed) {
-    solidVertex(contours,a,region,shade,kind,seed);solidVertex(contours,b,region,shade,kind,seed);
-  }
-  function point(x, y, z, region, shade, kind = 0) {
-    vertices.push(x, y, z, region, shade, random(), kind, .5 + random());
-  }
-  function block(x, z, w, d, height, region, kind = 0, base = 0) {
-    const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,y=base+height;
-    const a=[x0,y,z0],b=[x1,y,z0],c=[x1,y,z1],e=[x0,y,z1];
-    const f=[x0,base,z1],g=[x1,base,z1],h=[x1,base,z0];
-    const seed=.5+.5*Math.sin(x*98.8+z*78.2+height*31);
-    face([a,b,c,e],region,.85,kind,seed);
-    face([e,c,g,f],region,.32,kind,seed);
-    face([b,h,g,c],region,.58,kind,seed);
-    for(const [p,q]of [[a,b],[b,c],[c,e],[e,a],[e,f],[c,g],[b,h]])edge(p,q,region,.8,kind,seed);
-    const n = Math.ceil((w * d + height * (w + d)) * 38000);
-    for (let i = 0; i < n; i++) {
-      const face = random(), a = random(), b = random();
-      if (face < .35) point(x + (a - .5) * w, base + height, z + (b - .5) * d, region, .62 + random() * .38, kind);
-      else if (face < .67) point(x + (a - .5) * w, base + b * height, z + d / 2, region, .25 + random() * .3, kind);
-      else point(x + w / 2, base + b * height, z + (a - .5) * d, region, .35 + random() * .4, kind);
+  const vertices=[],surfaces=[],contours=[];
+  const density=11000;
+  function solidVertex(list,p,region,shade,kind,seed){list.push(...p,region,shade,seed,kind,1);}
+  function point(x,y,z,region,shade,kind=0){vertices.push(x,y,z,region,shade,random(),kind,1);}
+  function edge(a,b,region,shade=.7,kind=0,seed=.5){solidVertex(contours,a,region,shade,kind,seed);solidVertex(contours,b,region,shade,kind,seed);}
+  function triangle(a,b,c,region,shade,kind=0,seed=.5){
+    for(const p of [a,b,c])solidVertex(surfaces,p,region,shade,kind,seed);
+    const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
+    const area=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])/2;
+    for(let i=0;i<Math.ceil(area*density);i++){
+      const r=Math.sqrt(random()),t=random(),p=a.map((n,j)=>n*(1-r)+b[j]*r*(1-t)+c[j]*r*t);
+      point(...p,region,shade*(.65+random()*.35),kind);
     }
   }
-  // Uneven shorelines and building heights leave a dense, irregular silhouette.
-  for (let row = -17; row <= 17; row++) for (let col = -17; col <= 17; col++) {
-    const x = col * .055, z = row * .055, r = Math.hypot(x, z * 1.02);
-    if (Math.abs(x) < .06 || Math.abs(z) < .06 || r > .96 + random() * .17 || random() < .12) continue;
-    const region = x > .57 && z > .57 ? 6 : (x > 0 ? 1 : 0) + (z > 0 ? 2 : 0);
-    const profile = [1, .55, .48, 1.35, 1, 1, .35][region];
-    const h = .018 + Math.pow(random(), 2.6) * .19 * (1.18 - r * .55) * profile;
-    block(x, z, .021 + random() * .024, .022 + random() * .023, h, region);
-    if (random() > .85) block(x, z, .014, .013, h * .4, region, 0, h);
+  function panel(corners,region,shade,kind=0,seed=.5){triangle(corners[0],corners[1],corners[2],region,shade,kind,seed);triangle(corners[0],corners[2],corners[3],region,shade,kind,seed);}
+  function block(x,z,w,d,height,region,kind=0,base=0,weight=1){
+    const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,y=base+height;
+    const a=[x0,y,z0],b=[x1,y,z0],c=[x1,y,z1],e=[x0,y,z1],f=[x0,base,z1],g=[x1,base,z1],h=[x1,base,z0],j=[x0,base,z0];
+    const seed=.5+.5*Math.sin(x*98.8+z*78.2+height*31);
+    panel([a,b,c,e],region,.9*weight,kind,seed);panel([e,c,g,f],region,.48*weight,kind,seed);
+    panel([a,e,f,j],region,.65*weight,kind,seed);panel([b,h,g,c],region,.3*weight,kind,seed);panel([a,j,h,b],region,.3*weight,kind,seed);
+    for(const [p,q]of [[a,b],[b,c],[c,e],[e,a],[e,f],[c,g],[b,h],[a,j]])edge(p,q,region,.75*weight,kind,seed);
   }
-  // A few substantial landmarks give each quarter its own silhouette.
-  block(-.42,-.44,.20,.14,.055,0);
-  block(-.42,-.44,.12,.10,.24,0,0,.055);
-  block(-.50,-.44,.035,.07,.19,0);
-  block(-.34,-.44,.035,.07,.19,0);
-  for(let i=0;i<4;i++)block(.30+i*.07,-.40,.04,.16,.07,1);
-  for(let i=0;i<3;i++)block(.34+i*.07,-.49,.014,.014,.23-i*.025,1);
-  for(let i=0;i<3;i++)block(.31+i*.1,.36,.055,.07,.30+i*.045,3);
-  for(let i=0;i<2400;i++){
-    const a=random()*Math.PI*2,r=Math.sqrt(random())*.14;
-    point(-.42+Math.cos(a)*r,.03+(.14-r)*.8,.4+Math.sin(a)*r,2,.3+random()*.5);
+  function cylinder(x,z,r,h,region,kind=0,base=0,segments=20){
+    const top=[x,base+h,z];
+    for(let i=0;i<segments;i++){
+      const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments;
+      const p=[x+Math.cos(a)*r,base+h,z+Math.sin(a)*r],q=[x+Math.cos(b)*r,base+h,z+Math.sin(b)*r];
+      triangle(top,p,q,region,.83,kind,.3);panel([p,[p[0],base,p[2]],[q[0],base,q[2]],q],region,.4+.22*Math.cos(a),kind,.3);
+      edge(p,q,region,.85,kind,.3);if(i%5===0)edge(p,[p[0],base,p[2]],region,.5,kind,.3);
+    }
   }
+  function roof(x,z,w,d,y,height,region){
+    const a=[x-w*.62,y,z-d*.62],b=[x+w*.62,y,z-d*.62],c=[x+w*.62,y,z+d*.62],e=[x-w*.62,y,z+d*.62];
+    const r=[x,y+height,z-d*.5],t=[x,y+height,z+d*.5];
+    panel([a,r,t,e],region,.85);panel([r,b,c,t],region,.55);
+    triangle(a,b,r,region,.4);triangle(e,t,c,region,.4);
+    for(const [p,q]of [[a,e],[b,c],[a,r],[r,b],[e,t],[t,c],[r,t]])edge(p,q,region,.9);
+  }
+  // Sparse, low perimeter blocks frame the landmarks instead of burying them.
+  for(let q=0;q<4;q++){
+    const sx=q%2?1:-1,sz=q>1?1:-1;
+    for(let i=0;i<9;i++){
+      const x=sx*(.22+(i%3)*.27),z=sz*(.22+Math.floor(i/3)*.28);
+      if(i===4||i===5||i===7||q===2&&i===3||q===3&&i===8)continue;
+      block(x,z,.10+random()*.035,.075+random()*.04,.035+random()*.025,q,0,0,.65);
+    }
+  }
+  // CITADEL — broad fortress, bastions, a central keep and a ceremonial avenue.
+  block(-.49,-.49,.48,.32,.055,0);
+  block(-.49,-.50,.29,.19,.23,0,0,.055);
+  block(-.49,-.50,.16,.12,.08,0,0,.285);
+  for(const x of [-.70,-.28])for(const z of [-.61,-.36])block(x,z,.085,.085,.20,0,0,.055);
+  block(-.49,-.25,.08,.07,.07,0);block(-.49,-.25,.026,.028,.10,0,0,.07);
+  block(-.49,-.25,.055,.025,.025,0,0,.15);block(-.49,-.25,.035,.035,.04,0,0,.175);
+  edge([-.49,.365,-.5],[-.49,.49,-.5],0,1);
+  panel([[-.49,.49,-.5],[-.38,.47,-.5],[-.38,.41,-.5],[-.49,.43,-.5]],0,.8);
+  // FACTORY — long sheds, cylindrical tanks, tall chimneys and projected vapor.
+  block(.51,-.66,.48,.15,.095,1);
+  for(const x of [.32,.48,.64])roof(x,-.66,.14,.14,.095,.04,1);
+  for(const [x,h]of [[.31,.32],[.48,.43],[.67,.28]]){
+    cylinder(x,-.68,.026,h,1,0,.10,12);
+    for(let i=0;i<420;i++){const rise=random()*.20;point(x+Math.sin(rise*8)*.04+(random()-.5)*rise*.38,h+.10+rise,-.68+(random()-.5)*rise*.3,1,.25,3);}
+  }
+  for(const x of [.31,.49,.68])cylinder(x,-.35,.074,.12,1);
+  block(.52,-.20,.42,.055,.025,1);
+  // CARNIVAL — a big top and a Ferris wheel are readable before individual buildings.
+  cylinder(-.39,.58,.19,.045,2);
+  const tip=[-.39,.265,.58];
   for(let i=0;i<20;i++){
-    const a=i*Math.PI/10,b=(i+1)*Math.PI/10;
-    const p=[-.42+Math.cos(a)*.14,.03,.4+Math.sin(a)*.14],q=[-.42+Math.cos(b)*.14,.03,.4+Math.sin(b)*.14],tip=[-.42,.142,.4];
-    for(const v of [p,q,tip])solidVertex(surfaces,v,2,.45+Math.cos(a)*.2,0,.4);
-    edge(p,q,2,.7,0,.4);if(i%4===0)edge(p,tip,2,.8,0,.4);
+    const a=i*Math.PI/10,b=(i+1)*Math.PI/10,p=[-.39+Math.cos(a)*.205,.045,.58+Math.sin(a)*.205],q=[-.39+Math.cos(b)*.205,.045,.58+Math.sin(b)*.205];
+    triangle(p,q,tip,2,i%2?.42:.94);edge(p,q,2,.75);if(i%4===0)edge(p,tip,2,.8);
   }
-  // The AEGIS tower is a tapered volume, not a diagram marker.
-  for (let i = 0; i < 8; i++) block(0, 0, .11 - i * .009, .10 - i * .008, .085, 4, 1, i * .082);
-  for (let i = 0; i < 400; i++) point((random() - .5) * .012, .65 + random() * .17, (random() - .5) * .012, 4, 1, 1);
-  // Crosswall has weight and thickness; its fragments divide the four territories.
-  for (let i = -30; i <= 30; i++) {
-    if (Math.abs(i) < 4) continue;
-    block(i * .031, 0, .028, .018, .04, 4, 2);
-    block(0, i * .031, .018, .028, .04, 4, 2);
+  edge(tip,[-.39,.34,.58],2,1);
+  const wheel=[-.70,.24,.32],radius=.195;
+  for(let i=0;i<40;i++){
+    const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
+    const at=(t,r)=>[wheel[0]+Math.cos(t)*r,wheel[1]+Math.sin(t)*r,wheel[2]];
+    panel([at(a,radius),at(b,radius),at(b,radius-.014),at(a,radius-.014)],2,.9);
+    if(i%5===0){const p=at(a,radius);edge(wheel,p,2,.8);block(p[0],p[2],.042,.045,.034,2,0,p[1]-.035);}
   }
-  for (let i = 0; i < 17000; i++) {
-    const x = (random() - .5) * 2.25, z = (random() - .5) * 2.2, r = Math.hypot(x, z);
-    if (r > 1.1 || Math.abs(x) < .045 || Math.abs(z) < .045) continue;
-    point(x, -.005 - random() * .025, z, (x > 0 ? 1 : 0) + (z > 0 ? 2 : 0), .15 + random() * .5, 3);
+  panel([[-.80,0,.32],[-.70,.24,.32],[-.682,.24,.32],[-.775,0,.32]],2,.6);
+  panel([[-.70,.24,.32],[-.59,0,.32],[-.615,0,.32],[-.718,.24,.32]],2,.6);
+  // GOLDEN MILE — a casino podium and terraced hotel towers, with lit floor bands.
+  block(.45,.57,.44,.22,.07,3);
+  for(const [x,z,w,h]of [[.27,.38,.12,.29],[.47,.38,.14,.47],[.68,.46,.105,.33]]){
+    block(x,z,w,.12,h,3,0,.04);block(x,z,w*.74,.09,.045,3,0,h+.04);block(x,z,w*.45,.06,.035,3,0,h+.085);
+    for(let y=.12;y<h;y+=.075){edge([x-w/2,y,z+.06],[x+w/2,y,z+.06],3,.7);edge([x-w/2,y,z-.06],[x-w/2,y,z+.06],3,.6);}
   }
-  // Subterranean currents wander between chambers, without a repeating square grid.
-  for (let branch = 0; branch < 17; branch++) for (let i = 0; i < 580; i++) {
-    const a = random() * 2 - 1, width = (random() - .5) * .025;
-    const bend = Math.sin(a * 3 + branch * .8) * .13 + (branch / 16 - .5) * 1.5;
-    const x = branch % 2 ? a : bend + width, z = branch % 2 ? bend + width : a;
-    point(x, -.1 + (random() - .5) * .045, z, 5, .3 + random() * .7, 4);
+  // LITTLE EAST — a separate low roofscape and a two-tier gate by the old docks.
+  for(const [x,z]of [[.69,.84],[.88,.84],[.69,1.0],[.88,1.0]]){block(x,z,.14,.10,.055,6);roof(x,z,.14,.10,.055,.055,6);}
+  block(.78,.92,.025,.035,.16,6);block(.94,.92,.025,.035,.16,6);
+  roof(.86,.92,.22,.09,.16,.055,6);roof(.86,.92,.14,.07,.225,.045,6);
+  // AEGIS rises intact in the past, then collapses into the present-day ruin.
+  for(let i=0;i<7;i++)block(0,0,.115-i*.011,.105-i*.010,.085,4,1,i*.082);
+  edge([0,.574,0],[0,.73,0],4,1,1);
+  for(let i=-21;i<=21;i++)if(Math.abs(i)>3){block(i*.043,0,.040,.023,.045,4,2);block(0,i*.043,.023,.040,.045,4,2);}
+  // Sparse atmospheric grain remains around the solid city, not across every facade.
+  for(let i=0;i<4200;i++){
+    const x=(random()-.5)*2.05,z=(random()-.5)*2.05;
+    if(Math.abs(x)<.08||Math.abs(z)<.08||Math.hypot(x,z)>1.15)continue;
+    const q=x>.59&&z>.72?6:(x>0?1:0)+(z>0?2:0);point(x,-.02-random()*.015,z,q,.18+random()*.18,3);
   }
-  for(let branch=0;branch<17;branch++)for(let i=0;i<48;i++){
-    const at=n=>{
-      const a=n/24-1,bend=Math.sin(a*3+branch*.8)*.13+(branch/16-.5)*1.5;
-      return branch%2?[a,-.1,bend]:[bend,-.1,a];
-    };
-    const a=at(i),b=at(i+1),offset=branch%2?2:0;
-    const c=[...b],d=[...a];c[offset]+=.018;d[offset]+=.018;
-    face([a,b,c,d],5,.65,4,branch/17);edge(a,b,5,.7,4,branch/17);
+  // UNDERCITY — connected tunnel trunks and stations rather than crossing light strings.
+  const routes=[
+    [[-.94,-.70],[-.54,-.70],[-.54,-.20],[.12,-.20],[.12,.68],[.78,.68]],
+    [[-.86,.72],[-.42,.72],[-.42,.27],[.62,.27],[.62,-.63],[.93,-.63]],
+    [[-.75,-.95],[-.75,-.42],[.46,-.42],[.46,-.90]],
+    [[-.91,.02],[-.65,.02],[-.65,.48],[.84,.48],[.84,.91]],
+  ];
+  for(const route of routes)for(let i=0;i<route.length-1;i++){
+    const [ax,az]=route[i],[bx,bz]=route[i+1],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),nx=-dz/len*.018,nz=dx/len*.018;
+    panel([[ax+nx,-.12,az+nz],[bx+nx,-.12,bz+nz],[bx-nx,-.12,bz-nz],[ax-nx,-.12,az-nz]],5,.8,4);
+    edge([ax+nx,-.12,az+nz],[bx+nx,-.12,bz+nz],5,.8,4);edge([ax-nx,-.12,az-nz],[bx-nx,-.12,bz-nz],5,.8,4);
   }
+  for(const [x,z]of [[-.54,-.2],[.12,.27],[.62,-.42],[-.42,.48]]){block(x,z,.15,.11,.035,5,4,-.14);cylinder(x,z,.035,.05,5,4,-.105,12);}
   const data = new Float32Array(vertices), surfaceData = new Float32Array(surfaces), contourData = new Float32Array(contours);
   const vertex = `
     precision highp float;
     attribute vec4 aPosition;
     attribute vec4 aMaterial;
-    uniform float uTime,uDpr,uSplit,uTower,uRuin,uBlast,uUnder,uSelected,uMap,uExposure,uPass;
+    uniform float uTime,uDpr,uSplit,uTower,uRuin,uBlast,uUnder,uSelected,uHovered,uMap,uExposure,uPass;
     uniform vec2 uTilt;
     varying vec3 vColor;
     varying float vAlpha;
@@ -135,11 +165,11 @@
       else {alpha*=1.0-uUnder*.86;p.y+=uUnder*.38;}
       p.x+=uTilt.x*p.y*.22;
       p.z+=uTilt.y*p.y*.15;
-      float xx=p.x+p.z*.10;
+      float xx=p.x*.94+p.z*.16;
       float yy=p.z*.76-p.y*.92+.12;
-      float selected=1.0-step(.1,abs(q-uSelected));
+      float selected=max(1.0-step(.1,abs(q-uSelected)),(1.0-step(.1,abs(q-uHovered)))*.75);
       vec3 cold=mix(vec3(.14,.31,.45),vec3(.77,.89,.98),shade);
-      float colored=uSplit*(.26+selected*uMap*.44);
+      float colored=uSplit*(.64+selected*uMap*.27);
       vColor=mix(cold,palette(q)*(.45+shade*.65),colored);
       vColor=mix(vColor,vec3(1.0,.12,.2),uBlast*.8);
       if(kind>3.5)vColor=mix(vec3(.48,.24,.12),vec3(1.0,.67,.37),shade);
@@ -148,23 +178,25 @@
       if(abs(kind-1.0)<.1){vColor=mix(vColor,vec3(.65,.87,1.0),1.0-uRuin);vAlpha*=1.7-uRuin*.7;}
       if(kind>3.5)vAlpha*=2.5;
       if(seed>.982){vAlpha*=1.7;vColor=mix(vColor,vec3(.86,.94,1.0),.3);}
-      if(uPass<.5){vAlpha*=uExposure*.50;}
+      if(uPass<.5){vAlpha*=uExposure*.36;}
       else {
         // A coherent translucent body and a precise roof/edge pass carry half the image.
-        float material=uPass<1.5?.42:.38;
+        float material=uPass<1.5?.72:.45;
         vAlpha=alpha*material*(.55+shade*.45)*(1.0-uBlast*.96);
         vAlpha*=.92+.18*pow(.5+.5*sin(p.y*9.0-uTime*.8),12.0);
         vAlpha*=1.0+selected*uMap*.28;
       }
       gl_PointSize=max(1.0,(.57+pow(seed,12.0)*1.0)*uDpr);
-      gl_Position=vec4(xx/1.27,-yy/1.27,0.0,1.0);
+      float depth=-(p.z*.65+p.y*.54-p.x*.05)/1.8;
+      depth-=uPass<.5?.0006:uPass>1.5?.001:0.0;
+      gl_Position=vec4(xx/1.27,-yy/1.27,depth,1.0);
     }`;
   const fragment = `precision mediump float;uniform highp float uPass;varying vec3 vColor;varying float vAlpha;
     void main(){float a=vAlpha;if(uPass<.5){float d=length(gl_PointCoord-.5)*2.0;a*=1.0-smoothstep(.1,1.0,d);}else if(uPass<1.5){a*=.94+.06*sin(gl_FragCoord.y*2.0);}if(a<.008)discard;gl_FragColor=vec4(vColor,a);}`;
 
   function cityRenderer(canvas, isMap) {
     const cx = canvas.getContext("2d"), off = document.createElement("canvas");
-    let gl; try { gl = off.getContext("webgl", { alpha:true, antialias:false, powerPreference:"low-power" }); } catch {}
+    let gl; try { gl = off.getContext("webgl", { alpha:true, antialias:true, powerPreference:"low-power" }); } catch {}
     let program, uniforms, buffers, attributes, lost = false;
     function init() {
       const shader = (type, src) => {
@@ -180,7 +212,8 @@
       buffers=[data,surfaceData,contourData].map(array=>{const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);return buffer;});
       attributes=["aPosition","aMaterial"].map(name=>gl.getAttribLocation(program,name));
       attributes.forEach(loc=>gl.enableVertexAttribArray(loc));
-      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Map","Tilt","Exposure","Pass"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
+      uniforms=Object.fromEntries(["Time","Dpr","Split","Tower","Ruin","Blast","Under","Selected","Hovered","Map","Tilt","Exposure","Pass"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
+      gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
       return true;
     }
@@ -203,12 +236,14 @@
       if((!gl||lost)&&fallbackKey===key)return;
       cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,width,width);
       if(gl&&!lost){
-        gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
-        for(const [k,v]of Object.entries({...state,Time:time,Dpr:dpr,Selected:selected,Map:isMap?1:0,Exposure:Math.min(1,Math.pow(width/520,1.5))}))gl.uniform1f(uniforms[k],v);
+        gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
+        if(state.Under>.2||state.Blast>.05)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);
+        for(const [k,v]of Object.entries({...state,Time:time,Dpr:dpr,Selected:selected,Hovered:isMap?zones.indexOf(source.dataset.hover):-1,Map:isMap?1:0,Exposure:Math.min(1,Math.pow(width/520,1.5))}))gl.uniform1f(uniforms[k],v);
         gl.uniform2f(uniforms.Tilt,tilt.x,tilt.y);
         for(const [pass,mode,count]of [[1,gl.TRIANGLES,surfaceData.length/8],[2,gl.LINES,contourData.length/8],[0,gl.POINTS,data.length/8]]){
           gl.uniform1f(uniforms.Pass,pass);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[pass]);
           attributes.forEach((loc,i)=>gl.vertexAttribPointer(loc,4,gl.FLOAT,false,32,i*16));
+          gl.depthMask(pass===1);
           gl.blendFuncSeparate(gl.SRC_ALPHA,pass===1?gl.ONE_MINUS_SRC_ALPHA:gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
           gl.drawArrays(mode,0,count);
         }
@@ -228,7 +263,7 @@
           const blast=targets.Blast*(.2+seed*.8)*Math.max(0,1.1-Math.hypot(x,z));
           x+=Math.sin(seed*32)*blast*.45;y+=(.4+seed)*blast*.45;z+=Math.cos(seed*39)*blast*.45;
           if(kind!==4)y+=targets.Under*.38;
-          return[(.5+(x+z*.1)/2.54)*width,(.5+(z*.76-y*.92+.12)/2.54)*width];
+          return[(.5+(x*.94+z*.16)/2.54)*width,(.5+(z*.76-y*.92+.12)/2.54)*width];
         };
         const paint=(array,i,alpha)=>{
           cx.globalAlpha=alpha*(under&&array[i+6]!==4?.14:1);
@@ -268,7 +303,7 @@
   mount(dia,canvas=>{const render=cityRenderer(canvas,false);return(t,dt,tilt)=>render(t,dt,dia.closest("#timeline"),tilt);});
   mount(map,canvas=>{const render=cityRenderer(canvas,true);return(t,dt,tilt)=>render(t,dt,map,tilt);});
   mount(reach,canvas=>{
-    const cx=canvas.getContext("2d"), field=window.AegisParticles.create(canvas);let rank=4, previous=4, burst=0, size=0;
+    const cx=canvas.getContext("2d"), field=window.AegisParticles.create(canvas,{lightStrength:0});let rank=4, previous=4, burst=0, size=0;
     return(t,dt)=>{
       const next=Number(reach.dataset.rank||0);
       if(previous!==next){burst=1;previous=next;}
@@ -289,7 +324,7 @@
   const observer=new IntersectionObserver(entries=>{for(const e of entries){const j=jobs.find(j=>j.host===e.target);j.visible=e.isIntersecting;}schedule();},{rootMargin:"80px"});
   for(const job of jobs)observer.observe(job.host);
   const changes=new MutationObserver(schedule);
-  for(const host of [document.querySelector("#timeline"),map,reach])if(host)changes.observe(host,{attributes:true,attributeFilter:["data-step","data-level","data-rank","aria-pressed"],subtree:host===map});
+  for(const host of [document.querySelector("#timeline"),map,reach])if(host)changes.observe(host,{attributes:true,attributeFilter:["data-step","data-level","data-rank","data-hover","aria-pressed"],subtree:host===map});
   new ResizeObserver(schedule).observe(document.body);
   document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else{last=0;schedule();}});
   reduce.addEventListener("change",schedule);

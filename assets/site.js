@@ -113,14 +113,23 @@ function timeline() {
 /* ── 도시 ── */
 function city() {
   const map = $("#map"), dos = $("#dossier");
-  const zone = (z, cls = "") => `<button type="button" class="zone ${cls}" data-zone="${z.id}" data-cur="OPEN" aria-pressed="false" style="--z:${z.색}"><span class="zl"><b>${z.영문}</b><small>${z.이름}</small></span></button>`;
-  map.innerHTML = `<canvas class="world-canvas" aria-hidden="true"></canvas><div class="layer surface">${["citadel", "factory", "carnival", "mile"].map(id => zone(land[id])).join("")}${zone(land.zero, "zero")}${zone(land.east, "east")}</div>${zone(land.under, "layer under")}`;
+  const zone = (z, cls = "") => `<button type="button" class="zone ${cls}" data-zone="${z.id}" data-cur="OPEN" aria-pressed="false" aria-controls="dossier" style="--z:${z.색}"><span class="zl"><span><b>${z.이름}</b><small>${z.영문}</small></span><i aria-hidden="true"></i></span></button>`;
+  const ids=["citadel","factory","carnival","mile","zero","east"];
+  map.innerHTML = `<div class="map-scene"><canvas class="world-canvas" aria-hidden="true"></canvas><div class="map-hits" aria-hidden="true">${ids.map(id=>`<button type="button" tabindex="-1" class="map-hit" data-zone="${id}" data-name="${land[id].이름}" data-cur="OPEN" style="--z:${land[id].색}"></button>`).join("")}</div></div><div class="layer surface">${ids.map(id=>zone(land[id])).join("")}</div>${zone(land.under,"layer under")}`;
   let cur = "";
+  map.addEventListener("pointerover",e=>{const z=e.target.closest("[data-zone]");if(z)map.dataset.hover=z.dataset.zone;});
+  map.addEventListener("pointerleave",()=>delete map.dataset.hover);
+  map.addEventListener("focusin",e=>{const z=e.target.closest(".zone");if(z)map.dataset.hover=z.dataset.zone;});
+  map.addEventListener("focusout",e=>{if(!map.contains(e.relatedTarget))delete map.dataset.hover;});
   function select(id) {
+    if(id===cur)return;
     const z = land[id]; cur = id;
     map.dataset.level = id === "under" ? "under" : "surface";
     press($$(".levels button"), b => b.dataset.level === map.dataset.level);
-    press($$(".zone", map), b => b.dataset.zone === id);
+    press($$(".zone,.map-hit", map), b => b.dataset.zone === id);
+    $(".surface",map).inert=id==="under";
+    $(".map-hits",map).inert=id==="under";
+    $(".under",map).inert=id!=="under";
     dos.style.setProperty("--z", z.색);
     dos.innerHTML = `<div>
       <h3>${tall(z.영문)}</h3>

@@ -5,7 +5,7 @@ window.AegisParticles = (() => {
     precision highp float;
     attribute vec4 aSeed;
     attribute vec4 aLight;
-    uniform float uTime,uDpr,uEnergy,uPulse,uImpact,uCorrupt,uHack;
+    uniform float uTime,uDpr,uEnergy,uPulse,uImpact,uCorrupt,uHack,uRadiance;
     uniform vec2 uPointer;
     varying vec3 vColor;
     varying float vAlpha;
@@ -64,14 +64,16 @@ window.AegisParticles = (() => {
       if(seed>.982)cool=mix(cool,vec3(.04,.8,.95),hurt*.7);
       float broken=sin(floor(t*14.0)+seed*31.0);
       opacity*=1.0-uCorrupt*step(.5,broken)*.7;
-      vColor=cool;vAlpha=opacity*(2.65+uEnergy*1.05+uImpact*.65)+glint*.65;
+      float core=1.0-smoothstep(.15,.86,shell);
+      cool=mix(cool,mix(vec3(.66,.92,1.0),vec3(1.0,.38,.42),infection),core*uRadiance*.32);
+      vColor=cool;vAlpha=(opacity*(2.65+uEnergy*1.05+uImpact*.65)+glint*.65)*(1.0+uRadiance*.85);
       float size=.55+pow(aLight.z,5.0)*1.15+glint*(.5+uEnergy*.7);
       gl_PointSize=max(1.0,size*uDpr*perspective);
       gl_Position=vec4(screen.x/2.6,-screen.y/2.6,0.0,1.0);
     }`;
   const fragment=`precision mediump float;varying vec3 vColor;varying float vAlpha;
     void main(){float d=length(gl_PointCoord-.5)*2.0;float a=(1.0-smoothstep(.15,1.0,d))*vAlpha;if(a<.005)discard;gl_FragColor=vec4(vColor,a);}`;
-  function create(target){
+  function create(target,{lightStrength=1}={}){
     const off=document.createElement("canvas");
     const compact=matchMedia("(max-width:760px)").matches;
     let gl=null;try{gl=off.getContext("webgl",{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:"low-power"});}catch{}
@@ -89,13 +91,13 @@ window.AegisParticles = (() => {
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
       gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
       for(const [name,offset]of [["aSeed",0],["aLight",16]]){const at=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,4,gl.FLOAT,false,32,offset);}
-      uniforms=Object.fromEntries(["Time","Dpr","Energy","Pulse","Impact","Corrupt","Hack","Pointer"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
+      uniforms=Object.fromEntries(["Time","Dpr","Energy","Pulse","Impact","Corrupt","Hack","Radiance","Pointer"].map(k=>[k,gl.getUniformLocation(program,"u"+k)]));
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);return true;
     }
     if(gl&&!init())gl=null;
     if(gl){off.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;});off.addEventListener("webglcontextrestored",()=>{lost=!init();});}
     addEventListener("pointermove",e=>{if(e.pointerType!=="touch"){tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;}},{passive:true});
-    const fallback=(cx,x,y,R,t,c,hack)=>{
+    const fallback=(cx,x,y,R,t,c,hack,radiance)=>{
       cx.save();cx.globalCompositeOperation="lighter";
       for(let i=0;i<2600;i++){
         const at=i*8,a=data[at]*Math.PI*2,r=Math.sqrt(data[at+2]);
@@ -105,9 +107,10 @@ window.AegisParticles = (() => {
         xx+=c*c*Math.sin(Math.floor((yy+1.5)*8)*11.1+Math.floor(t*8))*.23;
         yy*=1+c*.35;
         const expand=1+energy*(.25+.24*Math.sin(t*5+r*2))+pulse*Math.pow(data[at+7],3)*.3+impact*.16;
-        const al=Math.min(1,(.2+data[at+5]*.65)*(1-r*.6));
+        const al=Math.min(1,(.2+data[at+5]*.65)*(1-r*.6)*(1+radiance*.8));
         const red=hack?.12+.88*Math.max(0,Math.min(1,(c*1.5+.23-r*.64)*4)):0;
-        cx.fillStyle=`rgba(${Math.round(65+190*red)},${Math.round(175-155*red)},${Math.round(255-215*red)},${al})`;
+        const light=(1-r)*radiance;
+        cx.fillStyle=`rgba(${Math.min(255,Math.round(65+190*red+light*110))},${Math.min(255,Math.round(175-155*red+light*75))},${Math.min(255,Math.round(255-215*red+light*70))},${al})`;
         cx.fillRect(x+xx*R*expand,y+yy*R*expand,.7+data[at+6],.7+data[at+6]);
       }cx.restore();
     };
@@ -116,17 +119,24 @@ window.AegisParticles = (() => {
       const e=calm?0:voice;
       impact=calm?0:Math.max(impact*Math.exp(-dt*9),(e-lastVoice)*1.6,surge*.55);lastVoice=e;
       energy+=(e-energy)*(1-Math.exp(-dt*8));pulse+=(e-pulse)*(1-Math.exp(-dt*3.2));
+      // Light has its own heartbeat. It swells and fades even when the volume is still.
+      const phase=(t%1.85+1.85)%1.85;
+      const beat=Math.exp(-Math.pow((phase-.24)/.15,2))+.38*Math.exp(-Math.pow((phase-.57)/.20,2));
+      const radiance=lightStrength*(calm ? .16 : Math.min(1.8,.08+beat*(.8+energy*.9)+impact*.42));
+      target.dataset.radiance=radiance.toFixed(2);
       px+=(tx-px)*.04;py+=(ty-py)*.04;
       target.dataset.renderer=gl&&!lost?"organic-particles":"organic-canvas";
-      if(!gl||lost){fallback(cx,x,y,R,calm?4.2:t,corrupt,hacking);return true;}
+      if(!gl||lost){fallback(cx,x,y,R,calm?4.2:t,corrupt,hacking,radiance);return true;}
       if(elapsed>29&&elapsed<100)slow++;else slow=Math.max(0,slow-1);
       if(slow>100&&count>22000){count=Math.max(22000,Math.round(count*.8));slow=0;}
       const ratio=Math.min(dpr,compact?1.75:2),extent=R*5.2,n=Math.round(extent*ratio);
       if(side!==n){side=n;off.width=off.height=n;gl.viewport(0,0,n,n);}
       gl.useProgram(program);gl.clear(gl.COLOR_BUFFER_BIT);
-      for(const [k,v]of Object.entries({Time:calm?4.2:t,Dpr:ratio,Energy:energy,Pulse:pulse,Impact:impact,Corrupt:corrupt,Hack:hacking?1:0}))gl.uniform1f(uniforms[k],v);
+      for(const [k,v]of Object.entries({Time:calm?4.2:t,Dpr:ratio,Energy:energy,Pulse:pulse,Impact:impact,Corrupt:corrupt,Hack:hacking?1:0,Radiance:radiance}))gl.uniform1f(uniforms[k],v);
       gl.uniform2f(uniforms.Pointer,calm?0:px,calm?0:py);gl.drawArrays(gl.POINTS,0,count);
       cx.save();cx.globalCompositeOperation="lighter";
+      cx.globalAlpha=Math.min(1,radiance*.65);cx.filter="blur(22px) brightness(3)";cx.drawImage(off,x-extent/2,y-extent/2,extent,extent);
+      cx.globalAlpha=radiance*.42;cx.filter="blur(4px) brightness(1.8)";cx.drawImage(off,x-extent/2,y-extent/2,extent,extent);
       cx.globalAlpha=.28+energy*.08;cx.filter="blur(9px)";cx.drawImage(off,x-extent/2,y-extent/2,extent,extent);
       cx.filter="none";cx.globalAlpha=1;cx.drawImage(off,x-extent/2,y-extent/2,extent,extent);cx.restore();
       target.dataset.particles=String(count);return true;

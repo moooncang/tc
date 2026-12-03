@@ -101,7 +101,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #defeat{filter:none}
 }
 </style>
-<link rel="stylesheet" href="assets/finish.css?v=20261204c">
+<link rel="stylesheet" href="assets/finish.css?v=20261204f">
 </head>
 <body>
 <main id="stage" data-stage="idle">
@@ -124,7 +124,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 
-<script src="assets/aegis-particles.js?v=20261204c"></script>
+<script src="assets/aegis-particles.js?v=20261204f"></script>
 <script>
 /* ── 설정: 문구·색·시간은 여기서 고친다 ── */
 const 설정 = {
@@ -238,7 +238,7 @@ function frame(now) {
   }
   paintLines(now);
 
-  const fuzz = calm ? 0 : Math.min(.45, S.blip * .22 + (wild ? .08 + c * .4 : 0));   // 잡음
+  const fuzz = calm ? 0 : Math.min(.45, S.blip * (wild ? .22 : .075) + (wild ? .08 + c * .4 : 0));   // 잡음
   nz.style.opacity = fuzz;
   if (fuzz > .01) { for (let i = 0; i < npx.length; i++) { const v = rnd() * 255 | 0; npx[i] = 0xff000000 | v << 16 | v << 8 | v; } nx.putImageData(nimg, 0, 0); }
 

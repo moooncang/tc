@@ -23,23 +23,42 @@ body:has(#nav){background:radial-gradient(ellipse at 100% 28%,#10172138,transpar
 .go button:hover{background:var(--ivory)}
 #ticker{background:linear-gradient(180deg,#11151c90,#080b10);box-shadow:inset 0 1px #ffffff04,inset 0 -1px #000}
 
-/* Volumes float in open space; labels remain the original map controls. */
+/* Landmarks remain unobstructed; the matching controls sit directly below. */
 .dia{display:block;isolation:isolate}
 .world-canvas{position:absolute;inset:-10%;width:120%;height:120%;pointer-events:none}
+.map{max-width:100%;aspect-ratio:auto;transform:none;transform-style:flat}
+.map-scene{position:relative;width:min(100%,51svh);aspect-ratio:1;margin:0 auto .75rem}
 .map .world-canvas{inset:0;width:100%;height:100%}
+.map .map-hits{position:absolute;inset:0}
+.map .map-hit{position:absolute;border:0;background:transparent;padding:0;cursor:pointer}
+.map-hit[data-zone=citadel]{left:7%;top:8%;width:40%;height:35%}
+.map-hit[data-zone=factory]{left:54%;top:7%;width:41%;height:37%}
+.map-hit[data-zone=carnival]{left:7%;top:47%;width:40%;height:32%}
+.map-hit[data-zone=mile]{left:53%;top:44%;width:30%;height:32%}
+.map-hit[data-zone=zero]{left:44%;top:46%;width:14%;height:16%;z-index:3}
+.map-hit[data-zone=east]{left:78%;top:72%;width:21%;height:23%;z-index:2}
+.map-hit::after{content:attr(data-name);position:absolute;left:50%;bottom:0;translate:-50% 0;padding:.3rem .6rem;border:1px solid var(--z);background:#080e16f5;color:#fff;font-size:.75rem;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.map-hit:hover::after{opacity:1}
 .map[data-level=under]{transform:none}
-.map[data-level=under] .surface{transform:translateY(-12%);opacity:.17}
-.map .zone,.map .zone:hover,.map .zone[aria-pressed=true]{border:0;background:transparent;box-shadow:none}
+.map .surface{position:static;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;transform:none;opacity:1}
+.map .zone,.map .zone:hover,.map .zone[aria-pressed=true]{position:relative;inset:auto;width:auto;height:auto;aspect-ratio:auto;translate:none;rotate:0deg;padding:0;border:0;background:transparent;box-shadow:none;overflow:visible;display:flex;align-items:stretch;justify-content:stretch;transition:none}
 .map .zone::before,.map .zone::after{content:none}
-.map .zone{overflow:visible}
-.map .zl{padding:.45rem .6rem;background:radial-gradient(ellipse,#07090de8 20%,#07090d00 75%);text-shadow:0 1px 4px #07090d,0 0 9px #07090d,0 0 18px #07090d;transition:translate .5s,filter .5s}
-.map .zone:hover .zl,.map .zone[aria-pressed=true] .zl{translate:0 -4px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--z) 40%,transparent))}
-.map .zone:focus-visible{outline:1px solid var(--z);outline-offset:-3px}
-.map .zone.zero{rotate:0deg;width:27%}
-.map .zone.zero .zl{rotate:0deg}
-.map .zone.east{right:-3%;bottom:0;width:32%}
-.map .zone.under{transform:none}
+.map .zl{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;min-height:3.4rem;padding:.55rem .8rem;border:1px solid color-mix(in srgb,var(--z) 36%,#17212b);border-left:3px solid var(--z);background:#080e16f7;box-shadow:0 5px 20px #0003;text-align:left;rotate:0deg;transition:background .25s,border-color .25s,box-shadow .25s}
+.map .zl b{color:#f4f3ee;font-size:clamp(.88rem,1.2vw,1.05rem);letter-spacing:.03em;line-height:1.4;font-weight:700}
+.map .zl small{display:block;color:var(--z);font-size:clamp(.56rem,.8vw,.65rem);letter-spacing:.10em;line-height:1.4;margin-top:.15rem;white-space:nowrap}
+.map .zl i{flex:0 0 auto;font-style:normal;font-size:1rem;color:var(--z)}
+.map .zl i::before{content:"↗"}
+.map .zone:hover .zl,.map .zone:focus-visible .zl{border-color:var(--z);background:color-mix(in srgb,var(--z) 12%,#080e16);box-shadow:0 0 24px color-mix(in srgb,var(--z) 18%,transparent)}
+.map .zone[aria-pressed=true] .zl{border-color:var(--z);background:color-mix(in srgb,var(--z) 20%,#080e16);box-shadow:0 0 25px color-mix(in srgb,var(--z) 17%,transparent)}
+.map .zone[aria-pressed=true] .zl i::before{content:"✓"}
+.map .zone:focus-visible{outline:0}
+.map .zone:focus-visible .zl{outline:2px solid #e2f4ff;outline-offset:3px}
+.map .zone.under{display:none;opacity:1;pointer-events:auto;transform:none;margin-top:.5rem}
+.map[data-level=under] .surface,.map[data-level=under] .map-hits{display:none}
+.map[data-level=under] .zone.under{display:flex}
+.mapnote{margin-top:1rem}
 .tl-rail i.on{box-shadow:0 0 7px #e9e4d829}
+@media(max-width:480px){.map-scene{width:100%}.map .zl{padding:.5rem .6rem;gap:.35rem;min-height:3.3rem}}
 
 /* Portraits retain their source art, crop, proportions and existing transitions. */
 .card{background:#080c12;box-shadow:0 10px 28px #00000024;isolation:isolate}
