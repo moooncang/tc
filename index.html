@@ -102,6 +102,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 </style>
 <link rel="stylesheet" href="assets/finish.css?v=20261204t">
+<link rel="stylesheet" href="assets/sound.css?v=20261204w">
 </head>
 <body>
 <main id="stage" data-stage="idle">
@@ -124,6 +125,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 
+<script src="assets/sound.js?v=20261204w"></script>
 <script src="assets/aegis-particles.js?v=20261204t"></script>
 <script>
 /* ── 설정: 문구·색·시간은 여기서 고친다 ── */
@@ -207,12 +209,14 @@ function paintLines(now) {
         const word=L.text.slice(0,i+1).trim().split(/\s+/).length-1+L.line*5;
         const kind=i===0?"start":/[.,!?]/.test(ch)?"end":L.text[i-1]===" "?"word":"glyph";
         particleSigil?.accent({kind,word,index:i,strength:.90+(ch.charCodeAt(0)%7)*.035,at:now/1000});
+        window.CitySound?.cue("text",{index:i,corrupt:S.stage==="hack"});
       }
       L.reacted=L.shown;
     }
   }
 }
 async function type(text, id, speed = 설정.글자속도) {
+  window.CitySound?.cue("line");
   const L = { el: linesEl.appendChild(document.createElement("p")), text, shown: calm ? text.length : 0, reacted: 0, line: lines.length };
   lines.push(L); say.textContent = text;
   if (calm) return wait(900, id);
@@ -271,9 +275,11 @@ requestAnimationFrame(frame);
 
 /* ── 순서 ── */
 async function blips(id) {            // 송신 중의 지직거림
-  try { while (S.stage === "transmit") { await wait(450 + rnd() * 1100, id); if (S.stage === "transmit") S.blip = 1; } } catch (e) { if (e !== CANCEL) throw e; }
+  try { while (S.stage === "transmit") { await wait(450 + rnd() * 1100, id); if (S.stage === "transmit") { S.blip = 1; window.CitySound?.cue("interference"); } } } catch (e) { if (e !== CANCEL) throw e; }
 }
 async function play() {
+  if(S.stage!=="idle")return;
+  window.CitySound?.unlock();window.CitySound?.ambience("intro");window.CitySound?.cue("connect");
   const id = ++run;
   try {
     S.stage = stage.dataset.stage = "transmit"; S.liftTo = 1; S.surge = 1;
@@ -284,19 +290,22 @@ async function play() {
     await type(설정.끊기는대사, id);
 
     S.stage = stage.dataset.stage = "hack"; S.hackAt = performance.now();
+    window.CitySound?.cue("hack",{duration:설정.침입시간/1000});
     if(!calm)particleSigil?.accent({kind:"cut",word:lines.length*5,at:S.hackAt/1000});
     if (!calm) flash.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 420, easing: "ease-out" });
     type(설정.경고대사, id, 24).catch(e => { if (e !== CANCEL) throw e; });
     await wait(500, id);
     const beat = (설정.침입시간 - 500) / (stamps.length + 1.2);
-    for (const el of stamps) { el.classList.add("on"); await wait(beat, id); }
+    for (const [i,el] of stamps.entries()) { el.classList.add("on"); window.CitySound?.cue("stamp",{index:i,pan:i%2?.24:-.24}); await wait(beat, id); }
     await wait(beat * 1.2, id);
 
     S.stage = "off"; feed.style.transform = ""; feed.classList.add("off");
+    window.CitySound?.cue("off");
     await wait(520, id);
     S.stage = "gone";
     await wait(900, id);
     say.textContent = 설정.패배문구; defeat.classList.add("show");
+    window.CitySound?.cue("defeat");
     await wait(1400 + 설정.패배유지, id);
     defeat.classList.add("leave");
     await wait(950, id);
@@ -304,6 +313,7 @@ async function play() {
   } catch (e) { if (e !== CANCEL) throw e; }
 }
 function enter() {
+  window.CitySound?.ambience(null);window.CitySound?.silence();
   run++; skip.hidden = true;
   if (설정.입장후주소) { location.href = 설정.입장후주소; return; }
   S.stage = "gone"; feed.style.transform = ""; feed.classList.add("off");
@@ -312,6 +322,7 @@ function enter() {
   $("#replay").focus({ preventScroll: true });
 }
 function reset() {
+  window.CitySound?.ambience(null);window.CitySound?.silence();
   particleSigil?.resetAccents();
   run++; S = fresh(); lines = []; linesEl.textContent = ""; say.textContent = "";
   feed.classList.remove("off"); feed.style.transform = "";

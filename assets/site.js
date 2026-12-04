@@ -2,6 +2,7 @@
 "use strict";
 (() => {
 const D = window.도시;
+const sound=window.CitySound;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
@@ -71,6 +72,7 @@ function hero() {
   function set(i, byUser) {
     if (byUser) clearInterval(auto);
     if (i === cur) return; cur = i;
+    if(byUser)sound?.cue("hero",{index:i});
     slabs.forEach((s, k) => { s.classList.toggle("on", k === i); $(".pick", s).setAttribute("aria-pressed", k === i); $$(".info button", s).forEach(b => b.tabIndex = k === i ? 0 : -1); });
     count($("[data-count]", slabs[i]));
   }
@@ -128,13 +130,16 @@ function timeline() {
     notes.innerHTML=`<svg class="holo-leaders" viewBox="0 0 100 100" aria-hidden="true"><path class="holo-route" d="M 20 13 H 31 L ${a[0]} ${a[1]}"/><path class="holo-route route-secondary" d="M 79 82 H 71 L ${b[0]} ${b[1]}"/>${target(a)}${target(b)}</svg>${hologramNotes[i].map((n,j)=>`<div class="holo-note note-${j}" style="--delay:${.16+j*.58}s"><small class="holo-eyebrow">${n[0]}</small><b>${letters(n[1])}</b><span>${n[2]}</span><em class="holo-rule" aria-hidden="true"></em></div>`).join("")}`;
   }
 
-  let cur = -1;
+  let cur = -1, soundTimer=0;
   new IntersectionObserver(entries=>{
     if(entries[0].isIntersecting)showNotes(Math.max(0,cur));
   },{threshold:.35}).observe($(".dia",sec));
   return () => {
     const r = sec.getBoundingClientRect(), p = Math.min(.999, Math.max(0, -r.top / (r.height - innerHeight))), i = Math.floor(p * T.length);
-    if (i === cur) return; cur = i;
+    if (i === cur) return;
+    const previous=cur;cur = i;
+    clearTimeout(soundTimer);
+    if(previous>=0)soundTimer=setTimeout(()=>{const box=sec.getBoundingClientRect();if(box.top<innerHeight*.35&&box.bottom>innerHeight*.65)sound?.cue("timeline",{index:i});},180);
     sec.dataset.step = i; sec.classList.toggle("split", i >= 3);
     showNotes(i);
     steps.forEach((el, k) => { el.classList.toggle("on", k === i); el.classList.toggle("past", k < i); });
@@ -156,7 +161,7 @@ function city() {
   map.addEventListener("focusout",e=>{if(!map.contains(e.relatedTarget))delete map.dataset.hover;});
   function select(id) {
     if(id===cur)return;
-    const z = land[id]; cur = id;
+    const z = land[id]; if(cur)sound?.cue("zone",{id});cur = id;
     map.dataset.level = id === "under" ? "under" : "surface";
     press($$(".levels button"), b => b.dataset.level === map.dataset.level);
     press($$(".zone,.map-hit", map), b => b.dataset.zone === id);
@@ -176,6 +181,7 @@ function city() {
   }
   dos.addEventListener("click", e => {          // 장소 띠 갈아 끼우기
     const b = e.target.closest("[data-place]"); if (!b) return;
+    if(b.getAttribute("aria-pressed")!=="true")sound?.cue("image");
     press($$("[data-place]", dos), x => x === b);
     const img = $(".strip img", dos); img.src = src("배경", b.dataset.place); img.alt = b.textContent;
     if (!calm) img.animate([{ clipPath: "inset(0 50% 0 50%)", opacity: 0 }, { clipPath: "inset(0 0 0 0)", opacity: 1 }], { duration: 800, easing: EASE });
@@ -209,6 +215,7 @@ function cast() {
   fil.innerHTML = D.소속.map(([id, label], i) => `<button type="button" class="tab" data-team="${id}" aria-pressed="${!i}">${label}</button>`).join("");
   fil.addEventListener("click", e => {           // 거르면 남은 카드가 새 자리로 미끄러진다(FLIP)
     const b = e.target.closest("[data-team]"); if (!b) return;
+    if(b.getAttribute("aria-pressed")!=="true")sound?.cue("select");
     press($$(".tab", fil), x => x === b);
     const cards = $$(".card", ros), before = new Map(cards.map(c => [c, c.getBoundingClientRect()]));
     cards.forEach(c => { c.hidden = b.dataset.team !== "all" && c.dataset.team !== b.dataset.team; c.removeAttribute("data-rise"); });
@@ -266,6 +273,7 @@ function fileUI() {
     img.src = face(who[cur], n); img.alt = $("img", scr).alt;
     try { await img.decode(); } catch { return; }
     if (!scr.isConnected) return;
+    sound?.cue("image");
     scr.style.setProperty("--ar", n === 20 ? "1856/1280" : "2304/960");
     scr.append(img);
     const done = () => { while (img.previousSibling) img.previousSibling.remove(); };
@@ -274,13 +282,13 @@ function fileUI() {
   function open(code, from) {
     const img = !dlg.open && from?.querySelector("img");      // 누른 그림이 파일의 카드로 이어진다
     if (img) img.style.viewTransitionName = "portrait";
-    vt(() => { if (img) img.style.viewTransitionName = ""; render(code); if (!dlg.open) { dlg.showModal(); dlg.append(cursor); } });
+    vt(() => { if (img) img.style.viewTransitionName = ""; sound?.cue(dlg.open?"file-step":"file");render(code); if (!dlg.open) { dlg.showModal(); dlg.append(cursor);sound?.attach(dlg); } });
   }
-  const step = d => vt(() => render(order[(order.indexOf(cur) + d + order.length) % order.length]));
+  const step = d => vt(() => {sound?.cue("file-step");render(order[(order.indexOf(cur) + d + order.length) % order.length]);});
   $("#prev").addEventListener("click", () => step(-1)); $("#next").addEventListener("click", () => step(1));
   $("#close").addEventListener("click", () => dlg.close());
-  dlg.addEventListener("keydown", e => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
-  dlg.addEventListener("close", () => document.body.append(cursor));   // 커서 고리는 대화상자 위층으로 따라 들어갔다 나온다
+  dlg.addEventListener("keydown", e => { if(e.target.closest("[data-sound-control],input,textarea,select"))return;if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+  dlg.addEventListener("close", () => {document.body.append(cursor);sound?.attach(document.body);sound?.cue("close");});   // 커서와 소리 조절은 대화상자의 위층을 따라간다
   return { open, close: () => dlg.open && dlg.close() };
 }
 
@@ -292,6 +300,7 @@ function power() {
     <div class="acc-b"${i ? " inert" : ""}><div><p>${s.글}</p><div class="people">${D.인물.filter(c => c.계열 === s.이름).map(c => chip(c, c.이능)).join("")}</div></div></div></div>`).join("");
   sbox.addEventListener("click", e => {
     const h = e.target.closest(".acc-h"); if (!h) return;
+    sound?.cue("expand",{open:!h.parentElement.classList.contains("on")});
     $$(".acc", sbox).forEach(a => { const on = a === h.parentElement && !a.classList.contains("on"); a.classList.toggle("on", on); $(".acc-h", a).setAttribute("aria-expanded", on); $(".acc-b", a).inert = !on; });
   });
 
@@ -304,6 +313,9 @@ function power() {
   function setG(i) {               // 등급을 올리면 힘이 미치는 범위가 한 겹씩 넓어진다
     const g = G[i];
     if(!g)return;
+    const previous=$(".reach",sc).dataset.rank;
+    if(previous===String(i))return;
+    if(previous!==undefined)sound?.cue("rank",{index:i});
     const m = D.인물.filter(c => c.등급 === g.기호);
     sc.style.setProperty("--rank-color",["#89b9db","#6bddd5","#aa9eff","#efbd76","#ff687d"][i]);
     sc.style.setProperty("--rank-progress",`${i/(G.length-1)*100}%`);
@@ -333,15 +345,17 @@ function power() {
     press($$(".sort button"), b => b.dataset.sort === by);
     if (!calm) rows.forEach(r => { const d = before.get(r) - r.getBoundingClientRect().top; if (d) r.animate([{ translate: `0 ${d}px` }, { translate: "0 0" }], { duration: 900, easing: EASE }); });
   }
-  $$(".sort button").forEach(b => b.addEventListener("click", () => sort(b.dataset.sort)));
+  $$(".sort button").forEach(b => b.addEventListener("click", () => {if(b.getAttribute("aria-pressed")!=="true")sound?.cue("sort");sort(b.dataset.sort);}));
   sort("bounty");
 }
 
 /* ── 시작 상황 ── */
 function start() {
   const modes = $("#modes"), brief = $("#brief");
+  let currentMode="";
   modes.innerHTML = D.시작.map((m, i) => `<button type="button" class="mode" data-mode="${m.id}" aria-pressed="${!i}">${tall(m.영문)}<small>${m.이름}</small></button>`).join("");
   function set(id) {
+    if(id!==currentMode&&currentMode)sound?.cue("mode");currentMode=id;
     const m = D.시작.find(x => x.id === id), key = id === "hunter" ? "헌터" : "히어로";
     press($$(".mode", modes), b => b.dataset.mode === id);
     const left = `<div><p class="say">${m.글}</p>${m.접점글 ? `<p class="sub">${m.접점글}</p><div class="people">${m.접점.map(k => chip(who[k], who[k].직함)).join("")}</div>` : ""}</div>`;

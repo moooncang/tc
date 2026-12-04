@@ -1,0 +1,16 @@
+.sound-dock{position:fixed;left:max(1rem,env(safe-area-inset-left));bottom:max(1rem,env(safe-area-inset-bottom));z-index:120;display:flex;align-items:center;color:#bad0df;font:500 .65rem/1.2 "Gothic A1",system-ui,sans-serif;letter-spacing:.10em;background:#080e16e8;border:1px solid #91b7d12e;box-shadow:0 5px 24px #0004;backdrop-filter:blur(14px)}
+.sound-dock button{min-height:40px;appearance:none;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;padding:0}
+.sound-toggle{display:flex;align-items:center;justify-content:center;gap:.6rem;min-width:113px;padding:0 .8rem!important}
+.sound-toggle[aria-pressed=true]{color:#d0f1ff}
+.sound-bars{display:flex;align-items:center;gap:2px;height:15px;width:15px}
+.sound-bars i{width:2px;height:3px;background:currentColor;opacity:.5;transition:height .25s,opacity .25s}
+.sound-toggle[aria-pressed=true] i{height:9px;opacity:.9}.sound-toggle[aria-pressed=true] i:nth-child(2){height:15px}.sound-toggle[aria-pressed=true] i:nth-child(3){height:6px}.sound-toggle[aria-pressed=true] i:nth-child(4){height:11px}
+.sound-settings{width:36px;border-left:1px solid #91b7d122!important;display:grid;place-items:center}
+.sound-settings svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.2}
+.sound-dock button:hover{background:#8dd6ff0d;color:#e4f6ff}.sound-dock button:focus-visible,.sound-panel input:focus-visible{outline:1px solid #bdeaff;outline-offset:3px}
+.sound-panel{position:absolute;left:-1px;bottom:calc(100% + 8px);width:208px;padding:1rem;background:#08111af5;border:1px solid #91b7d140;box-shadow:0 8px 32px #0006;letter-spacing:0}
+.sound-panel[hidden]{display:none}.sound-panel label{display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;font-size:.85rem}.sound-panel output{font:.75rem ui-monospace,monospace;color:#d0efff}
+.sound-panel input{display:block;width:100%;height:24px;accent-color:#a3ddf6;cursor:pointer;margin:0}
+.sound-dock[data-audio-state=unavailable]{opacity:.55}.sound-dock button:disabled{cursor:default}
+@media(max-width:760px){.sound-dock{left:max(.65rem,env(safe-area-inset-left));bottom:max(.65rem,env(safe-area-inset-bottom));font-size:.59rem}.sound-toggle{min-width:98px;padding:0 .6rem!important}.sound-dock button{min-height:38px}.sound-settings{width:34px}.sound-panel{width:190px}}
+@media(prefers-reduced-motion:reduce){.sound-bars i{transition:none}}
