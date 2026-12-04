@@ -1,6 +1,6 @@
 # Sound sources
 
-All 14 source recordings are by **Kenney**, released under **CC0 1.0**.
+The original 14 interface recordings are by **Kenney**, released under **CC0 1.0**.
 Official pack licenses checked on 2026-12-04:
 
 - [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds)
@@ -35,3 +35,29 @@ Samples are hosted locally with the site; no audio service or external hotlink i
 The first user gesture unlocks playback. Mute and volume persist between pages.
 Background tabs suspend audio; skipping the intro cancels all of its pending sound.
 Rapid changes replace the previous cue in the same group, with a short fade.
+
+## Revised intro sound design — 2026-12-04
+
+Eight edited WAV assets replace the intro's cropped UI ticks and stacked startup sounds.
+All additional source recordings are CC0 1.0; no subscription library is required.
+
+- **rubberduck**, [60 CC0 Sci-Fi SFX](https://opengameart.org/content/60-cc0-sci-fi-sfx), original [archive](https://opengameart.org/sites/default/files/60-sci-fi-sfx_0.zip).
+- **noirenex**, [Sci-Fi Alarm](https://freesound.org/people/noirenex/sounds/159453/), CC0. Source: Freesound high-quality MP3 preview, 7.144 seconds.
+
+| Edited asset | Source and processing | Role |
+| --- | --- | --- |
+| ai-phoneme-a.wav | rubberduck sfx_08a.ogg, 0.120–0.245 s; tonal band shaping and tapered envelope | AI syllable A |
+| ai-phoneme-b.wav | rubberduck sfx_08b.ogg, 0.160–0.285 s; tonal band shaping and tapered envelope | AI syllable B |
+| ai-phoneme-c.wav | rubberduck sfx_08a.ogg, 0.300–0.435 s; tonal band shaping and tapered envelope | AI syllable C |
+| ai-link.wav | rubberduck sfx_16a.ogg, 0.020–0.560 s; band shaping and fades | Single connection sound |
+| intrusion-hit.wav | rubberduck sfx_01b.ogg; band shaping and normalization | Initial breach |
+| intrusion-escalation.wav | noirenex alarm excerpts + reversed rubberduck sfx_18a.ogg + sfx_12c.ogg; 3.4 s edited composition with accelerating warning pulses, increasing pitch and rising energy | Hacking escalation |
+| intrusion-stamp.wav | rubberduck sfx_12c.ogg, first 0.230 s; band shaping and fades | Four takeover signatures |
+| system-sever.wav | rubberduck sfx_16b.ogg; resampling, band shaping, 0.560 s envelope | Connection severed |
+
+Edited clips are 44.1 kHz, 16-bit PCM WAV. Speech is triggered by the text reveal,
+including reduced-motion mode, with accents at word boundaries and a lower corrupted
+register during the warning. Startup plays one short connection cue and no ambience.
+The entry timeline waits up to 1.8 seconds for decoding. Playback never queues glyphs
+behind bulk downloads; stale cues are discarded. Muting, skipping and page hiding
+cancel scheduled sources, including the complete intrusion composition.
