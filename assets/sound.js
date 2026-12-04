@@ -16,7 +16,8 @@ window.CitySound = (() => {
     dock.dataset.audioState=unsupported?"unavailable":muted||volume===0?"muted":ctx?.state||"locked";
     dock.dataset.audioLoaded=String(buffers.size);
     toggle.setAttribute("aria-pressed",String(!!on));toggle.setAttribute("aria-label",on?"효과음 끄기":"효과음 켜기");
-    toggle.disabled=unsupported;label.textContent=unsupported?"SOUND N/A":on?"SOUND ON":"SOUND OFF";
+    const prefix=dock.classList.contains("has-music")?"SFX":"SOUND";
+    toggle.disabled=unsupported;label.textContent=unsupported?`${prefix} N/A`:on?`${prefix} ON`:`${prefix} OFF`;
     slider.value=Math.round(volume*100);slider.setAttribute("aria-valuetext",`${slider.value}%`);output.value=`${slider.value}%`;
   }
   function persist(){try{localStorage.setItem("tc-sound-muted",muted?"1":"0");localStorage.setItem("tc-sound-volume",String(volume));}catch{}}
@@ -97,6 +98,7 @@ window.CitySound = (() => {
     if(ctx.state!=="running")await resuming;
     if(mark!==epoch||muted||volume===0||document.hidden||ctx.state!=="running"||performance.now()-requested>120)return;
     dock.dataset.audioCue=name;
+    window.CityMusic?.duck(name);
     const pan=Math.max(-.35,Math.min(.35,o.pan||0));
     const play=(id,options={})=>sample(id,{pan,...options});
     switch(name){
@@ -175,5 +177,5 @@ window.CitySound = (() => {
   // A same-origin transition can retain playback permission; otherwise a genuine
   // gesture resumes it. The control always reflects the actual AudioContext state.
   try{if(!muted&&sessionStorage.getItem("tc-sound-started")==="1")unlock();}catch{}
-  render();return {unlock,prepareIntro,cue,ambience,silence,attach};
+  render();return {unlock,prepareIntro,cue,ambience,silence,attach,context:()=>setup()?ctx:null};
 })();
