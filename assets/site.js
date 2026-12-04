@@ -245,7 +245,8 @@ function fileUI() {
           <h2 style="--i:0">${tall(c.영문)}</h2>
           <p class="idline" style="--i:1">${c.이명}<small>${c.직함} · ${c.성별} ${c.나이}</small></p>
           <q style="--i:2">${c.대사}</q>
-          <dl style="--i:3">
+          <p class="lede" style="--i:3">${c.소개}</p>
+          <dl style="--i:4">
             <dt>CLASS</dt><dd><b>${glyph(c)}</b> ${CLASS[c.등급][0]}</dd>
             <dt>SERIES</dt><dd>${series(c)}<small>${c.이능}</small></dd>
             <dt>BOUNTY</dt><dd><b>${D.화폐기호} <span data-count="${c.현상금}">${num(c.현상금)}</span></b><small>${won(c.현상금)}${c.값사유 ? " · " + c.값사유 : ""}</small></dd>
@@ -255,7 +256,7 @@ function fileUI() {
         </div>
       </div>
       <div class="file-mid">
-        <div><h3>PROFILE</h3><dl><dt>TRAIT</dt><dd>${c.성격}</dd><dt>INSIDE</dt><dd>${c.이면}</dd><dt>RECORD</dt><dd>${c.사정}</dd><dt>VOICE</dt><dd>${c.말투}</dd></dl></div>
+        <div><h3>PROFILE</h3><dl><dt>TRAIT</dt><dd>${c.성격}</dd><dt>INSIDE</dt><dd>${c.이면}</dd><dt>POWER</dt><dd>${c.이능글}</dd><dt>RECORD</dt><dd>${c.사정}</dd>${c.질투 ? `<dt>JEALOUS</dt><dd>${c.질투}</dd>` : ""}<dt>VOICE</dt><dd>${c.말투}</dd></dl></div>
         <div><h3>HOW THEY SEE YOU</h3><div class="eyes">${same ? `<p><b>ANYONE</b>${c.헌터}</p>` : `<p><b>AS A HUNTER</b>${c.헌터}</p><p><b>AS A HERO</b>${c.히어로}</p>`}</div></div>
         <div><h3>TIES</h3><ul class="ties">${c.사이.map(([k, t]) => `<li>${chip(who[k])}<span>${t}</span></li>`).join("")}</ul></div>
       </div>

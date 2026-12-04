@@ -211,6 +211,7 @@ dd{margin:0}
 .file-id .idline{margin-top:.8rem;font-size:1.15rem;font-weight:700}
 .file-id .idline small{margin-left:.8em;font-size:.85rem;font-weight:300;color:var(--dim)}
 .file-id q{display:block;margin:1.3rem 0 0;padding-left:1rem;border-left:1px solid var(--z);font-family:var(--myeongjo);font-weight:600;font-size:clamp(1.05rem,.6vw + .95rem,1.3rem)}
+.file-id .lede{margin-top:1.1rem;max-width:34rem;color:#c1c9d3;line-height:1.85}
 .file-id dd b{font-weight:700;font-variant-numeric:tabular-nums}
 .file-id dd small{color:var(--dim);margin-left:.6em;font-size:.85rem}
 .file-mid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.5rem,3vw,3rem);padding:clamp(2rem,4vw,3.5rem) var(--pad) 0}
